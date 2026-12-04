@@ -1,3 +1,4 @@
+using Orchard.Utility.Extensions;
 using System.Collections.Generic;
 using Orchard.MediaProcessing.Models;
 
@@ -19,6 +20,6 @@ namespace Orchard.MediaProcessing.Services
     public static class ImageProfileServiceExtensions
     {
         public static string GetNameHashCode(this IImageProfileService service, string name) =>
-            name.GetHashCode().ToString("x").ToLowerInvariant();
+            name.GetStableHashCode().ToString("x").ToLowerInvariant();
     }
 }

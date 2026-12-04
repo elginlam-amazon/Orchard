@@ -1,8 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.Xml;
 using Orchard.Core.XmlRpc.Models;
 using Orchard.Core.XmlRpc.Services;
@@ -36,7 +37,7 @@ namespace Orchard.Core.XmlRpc.Controllers
             var methodResponse = Dispatch(methodCall);
 
             if (methodResponse == null)
-                throw new HttpException(500, "TODO: xmlrpc fault");
+                throw new InvalidOperationException("TODO: xmlrpc fault");
 
 
             var settings = new XmlWriterSettings

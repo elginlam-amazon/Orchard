@@ -28,7 +28,7 @@ namespace Orchard.Conditions.Providers
                 if (url.StartsWith("~/"))
                 {
                     url = url.Substring(2);
-                    var appPath = context.Request.ApplicationPath;
+                    var appPath = context.Request.GetApplicationPath();
                     if (appPath == "/")
                         appPath = "";
 
@@ -41,7 +41,7 @@ namespace Orchard.Conditions.Providers
                 if (!url.Contains("?"))
                     url = url.TrimEnd('/');
 
-                var requestPath = context.Request.Path;
+                var requestPath = context.Request.GetFullPath();
                 if (!requestPath.Contains("?"))
                     requestPath = requestPath.TrimEnd('/');
 

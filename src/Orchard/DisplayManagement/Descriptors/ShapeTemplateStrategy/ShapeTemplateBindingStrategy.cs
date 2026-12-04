@@ -2,10 +2,12 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Mvc.Html;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Caching;
 using Orchard.DisplayManagement.Implementation;
 using Orchard.Environment;
@@ -14,7 +16,7 @@ using Orchard.Environment.Extensions;
 using Orchard.Environment.Extensions.Models;
 using Orchard.FileSystems.VirtualPath;
 using Orchard.Logging;
-using Orchard.Mvc.ViewEngines.ThemeAwareness;
+using Orchard.Mvc;
 using Orchard.Utility.Extensions;
 
 namespace Orchard.DisplayManagement.Descriptors.ShapeTemplateStrategy
@@ -29,7 +31,6 @@ namespace Orchard.DisplayManagement.Descriptors.ShapeTemplateStrategy
         private readonly IEnumerable<IShapeTemplateHarvester> _harvesters;
         private readonly IEnumerable<IShapeTemplateViewEngine> _shapeTemplateViewEngines;
         private readonly IParallelCacheContext _parallelCacheContext;
-        private readonly Work<ILayoutAwareViewEngine> _viewEngine;
         private readonly IWorkContextAccessor _workContextAccessor;
 
         public ShapeTemplateBindingStrategy(
@@ -41,7 +42,6 @@ namespace Orchard.DisplayManagement.Descriptors.ShapeTemplateStrategy
             IVirtualPathProvider virtualPathProvider,
             IEnumerable<IShapeTemplateViewEngine> shapeTemplateViewEngines,
             IParallelCacheContext parallelCacheContext,
-            Work<ILayoutAwareViewEngine> viewEngine,
             IWorkContextAccessor workContextAccessor)
         {
 
@@ -53,7 +53,6 @@ namespace Orchard.DisplayManagement.Descriptors.ShapeTemplateStrategy
             _virtualPathProvider = virtualPathProvider;
             _shapeTemplateViewEngines = shapeTemplateViewEngines;
             _parallelCacheContext = parallelCacheContext;
-            _viewEngine = viewEngine;
             _workContextAccessor = workContextAccessor;
             Logger = NullLogger.Instance;
         }
@@ -158,65 +157,26 @@ namespace Orchard.DisplayManagement.Descriptors.ShapeTemplateStrategy
                 _shellDescriptor.Features.Any(sf => sf.Name == fd.Id);
         }
 
-        private IHtmlString Render(ShapeDescriptor shapeDescriptor, DisplayContext displayContext, HarvestShapeInfo harvestShapeInfo, HarvestShapeHit harvestShapeHit)
+        private IHtmlContent Render(ShapeDescriptor shapeDescriptor, DisplayContext displayContext, HarvestShapeInfo harvestShapeInfo, HarvestShapeHit harvestShapeHit)
         {
             Logger.Information("Rendering template file '{0}'", harvestShapeInfo.TemplateVirtualPath);
-            IHtmlString result;
 
-            if (displayContext.ViewContext.View != null)
-            {
-                var htmlHelper = new HtmlHelper(displayContext.ViewContext, displayContext.ViewDataContainer);
-                result = htmlHelper.Partial(harvestShapeInfo.TemplateVirtualPath, displayContext.Value);
-            }
-            else
-            {
-                // If the View is null, it means that the shape is being executed from a non-view origin / where no ViewContext was established by the view engine, but manually.
-                // Manually creating a ViewContext works when working with Shape methods, but not when the shape is implemented as a Razor view template.
-                // Horrible, but it will have to do for now.
-                result = RenderRazorViewToString(harvestShapeInfo.TemplateVirtualPath, displayContext);
-            }
+            // The shape is rendered as a partial view of the view context, which can be the view context of a view
+            // or a view context created manually when the shape is executed from a non-view origin.
+            var viewContext = displayContext.ViewContext ?? CreateViewContext();
+            var htmlHelper = ViewContextFactory.CreateHtmlHelper(viewContext, displayContext.ViewDataContainer?.ViewData);
+            var result = new HtmlString(htmlHelper.Partial(harvestShapeInfo.TemplateVirtualPath, displayContext.Value).ToHtmlString());
 
             Logger.Information("Done rendering template file '{0}'", harvestShapeInfo.TemplateVirtualPath);
             return result;
         }
 
-        private IHtmlString RenderRazorViewToString(string path, DisplayContext context)
+        private ViewContext CreateViewContext()
         {
-            using (var sw = new StringWriter())
-            {
-                var controllerContext = CreateControllerContext();
-                var viewResult = _viewEngine.Value.FindPartialView(controllerContext, path, false);
-
-                context.ViewContext.ViewData = new ViewDataDictionary(context.Value);
-                context.ViewContext.TempData = new TempDataDictionary();
-                context.ViewContext.View = viewResult.View;
-                context.ViewContext.RouteData = controllerContext.RouteData;
-                context.ViewContext.RequestContext.RouteData = controllerContext.RouteData;
-                viewResult.View.Render(context.ViewContext, sw);
-                viewResult.ViewEngine.ReleaseView(controllerContext, viewResult.View);
-                return new HtmlString(sw.GetStringBuilder().ToString());
-            }
+            var workContext = _workContextAccessor.GetContext();
+            var actionContext = workContext.Resolve<ActionContext>();
+            actionContext.RouteData.DataTokens[WorkContextExtensions.WorkContextAccessorKey] = _workContextAccessor;
+            return ViewContextFactory.Create(actionContext);
         }
-
-        private ControllerContext CreateControllerContext()
-        {
-            var controller = new StubController();
-            var httpContext = _workContextAccessor.GetContext().Resolve<HttpContextBase>();
-            var requestContext = _workContextAccessor.GetContext().Resolve<RequestContext>();
-            var routeData = requestContext.RouteData;
-
-            routeData.DataTokens["IWorkContextAccessor"] = _workContextAccessor;
-
-            if (!routeData.Values.ContainsKey("controller") && !routeData.Values.ContainsKey("Controller"))
-                routeData.Values.Add("controller", controller.GetType().Name.ToLower().Replace("controller", ""));
-
-            controller.ControllerContext = new ControllerContext(httpContext, routeData, controller)
-            {
-                RequestContext = requestContext
-            };
-            return controller.ControllerContext;
-        }
-
-        private class StubController : Controller { }
     }
 }

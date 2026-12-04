@@ -1,4 +1,5 @@
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.ContentManagement;
 using Orchard.ContentManagement.Records;
 using Orchard.Core.Common.Models;
@@ -41,12 +42,11 @@ namespace Orchard.ContentPreview.Controllers
         public ActionResult Index() => View();
 
         [HttpPost]
-        [ValidateInput(false)]
         public ActionResult Render()
         {
             if (!_authorizer.Authorize(Permissions.ContentPreview))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var contentItemType = _hca.Current().Request.Form["ContentItemType"];
@@ -76,7 +76,7 @@ namespace Orchard.ContentPreview.Controllers
         }
 
         bool IUpdateModel.TryUpdateModel<TModel>(TModel model, string prefix, string[] includeProperties, string[] excludeProperties) =>
-            TryUpdateModel(model, prefix, includeProperties, excludeProperties);
+            this.TryUpdateModel(model, prefix, includeProperties, excludeProperties);
 
         void IUpdateModel.AddModelError(string key, LocalizedString errorMessage) =>
             ModelState.AddModelError(key, errorMessage.ToString());

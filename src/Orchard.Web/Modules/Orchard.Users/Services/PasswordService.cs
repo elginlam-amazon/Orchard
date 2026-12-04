@@ -1,7 +1,5 @@
 using System;
 using System.Text;
-using System.Web.Helpers;
-using System.Web.Security;
 using Orchard.Environment.Configuration;
 using Orchard.Security;
 using Orchard.Users.Models;
@@ -49,7 +47,7 @@ namespace Orchard.Users.Services
             if (context.HashAlgorithm == PasswordExtensions.PBKDF2)
             {
                 // We can't reuse ComputeHashBase64 as the internally generated salt repeated calls to Crypto.HashPassword() return different results.
-                isValid = Crypto.VerifyHashedPassword(context.Password, Encoding.Unicode.GetString(PasswordExtensions.CombineSaltAndPassword(saltBytes, plaintextPassword)));
+                isValid = PasswordCrypto.VerifyHashedPassword(context.Password, Encoding.Unicode.GetString(PasswordExtensions.CombineSaltAndPassword(saltBytes, plaintextPassword)));
             }
             else
             {

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Autofac;
 using Orchard.ContentManagement;
 using Orchard.Security;
@@ -164,12 +164,12 @@ namespace Orchard.Tokens.Tests
             }
         }
 
-        public WorkContext GetContext(HttpContextBase httpContext)
+        public WorkContext GetContext(HttpContext httpContext)
         {
             return _workContext;
         }
 
-        public IWorkContextScope CreateWorkContextScope(HttpContextBase httpContext)
+        public IWorkContextScope CreateWorkContextScope(HttpContext httpContext)
         {
             throw new NotSupportedException();
         }

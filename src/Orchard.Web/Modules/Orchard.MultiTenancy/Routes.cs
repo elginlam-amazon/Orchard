@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.MultiTenancy
@@ -11,7 +11,7 @@ namespace Orchard.MultiTenancy
         {
             var routeDescriptor = new RouteDescriptor
             {
-                Route = new Route(
+                Route = new MvcRoute(
                                                          "Admin/MultiTenancy/Edit/{name}",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.MultiTenancy"},
@@ -23,8 +23,7 @@ namespace Orchard.MultiTenancy
                                                                                   },
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.MultiTenancy"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
             };
 
             routes.Add(routeDescriptor);

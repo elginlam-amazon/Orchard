@@ -1,5 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.Layouts.Helpers;
 
 namespace Orchard.Layouts.Framework.Elements

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Http;
 using Orchard.Logging;
 using Orchard.Mvc;
 using Orchard.Mvc.Filters;
@@ -37,8 +39,6 @@ namespace Orchard.Exceptions.Filters
         {
             // for exceptions which occurred during the action execution
 
-            // don't provide custom errors if the action has some custom code to handle exceptions
-            if (!filterContext.ActionDescriptor.GetCustomAttributes(typeof(HandleErrorAttribute), false).Any())
             {
                 if (!filterContext.ExceptionHandled && filterContext.Exception != null)
                 {
@@ -47,7 +47,7 @@ namespace Orchard.Exceptions.Filters
                         filterContext.ExceptionHandled = true;
 
                         // inform exception filters of the exception that was suppressed
-                        var exceptionContext = new ExceptionContext(filterContext.Controller.ControllerContext, filterContext.Exception);
+                        var exceptionContext = new ExceptionContext(filterContext, filterContext.Filters) { Exception = filterContext.Exception };
                         foreach (var exceptionFilter in _filterProviders.Value.OfType<IExceptionFilter>())
                         {
                             exceptionFilter.OnException(exceptionContext);
@@ -64,37 +64,33 @@ namespace Orchard.Exceptions.Filters
                             shape.Exception = filterContext.Exception;
 
                             filterContext.Result = new ShapeResult(filterContext.Controller, shape);
-                            filterContext.RequestContext.HttpContext.Response.StatusCode = 500;
-
-                            // prevent IIS 7.0 classic mode from handling the 404/500 itself
-                            filterContext.RequestContext.HttpContext.Response.TrySkipIisCustomErrors = true;
+                            filterContext.HttpContext.Response.StatusCode = 500;
                         }
                     }
                 }
             }
 
-            if (filterContext.Result is HttpNotFoundResult)
+            if (filterContext.Result is NotFoundResult)
             {
                 var model = _orchardServices.New.NotFound();
-                var request = filterContext.RequestContext.HttpContext.Request;
-                var url = request.RawUrl;
+                var request = filterContext.HttpContext.Request;
+                var url = request.GetRawUrl();
+                var requestUrl = request.GetUri().OriginalString;
+                var urlReferrer = request.GetUrlReferrer();
 
                 // If the url is relative then replace with Requested path
-                model.RequestedUrl = request.Url.OriginalString.Contains(url) & request.Url.OriginalString != url ?
-                    request.Url.OriginalString : url;
+                model.RequestedUrl = requestUrl.Contains(url) & requestUrl != url ?
+                    requestUrl : url;
 
                 // Dont get the user stuck in a 'retry loop' by
                 // allowing the Referrer to be the same as the Request
-                model.ReferrerUrl = request.UrlReferrer != null &&
-                                    request.UrlReferrer.OriginalString != model.RequestedUrl ?
-                    request.UrlReferrer.OriginalString : null;
+                model.ReferrerUrl = urlReferrer != null &&
+                                    urlReferrer.OriginalString != model.RequestedUrl ?
+                    urlReferrer.OriginalString : null;
 
                 filterContext.Result = new ShapeResult(filterContext.Controller, model);
-                filterContext.RequestContext.HttpContext.Response.StatusCode = (int)HttpStatusCode.NotFound;
+                filterContext.HttpContext.Response.StatusCode = (int)HttpStatusCode.NotFound;
                 filterContext.ExceptionHandled = true;
-
-                // prevent IIS 7.0 classic mode from handling the 404/500 itself
-                filterContext.RequestContext.HttpContext.Response.TrySkipIisCustomErrors = true;
             }
         }
 
@@ -113,7 +109,7 @@ namespace Orchard.Exceptions.Filters
                 if (_exceptionPolicy.HandleException(this, filterContext.Exception))
                 {
                     // inform exception filters of the exception that was suppressed
-                    var exceptionContext = new ExceptionContext(filterContext.Controller.ControllerContext, filterContext.Exception);
+                    var exceptionContext = new ExceptionContext(filterContext, filterContext.Filters) { Exception = filterContext.Exception };
                     foreach (var exceptionFilter in _filterProviders.Value.OfType<IExceptionFilter>())
                     {
                         exceptionFilter.OnException(exceptionContext);

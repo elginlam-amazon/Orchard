@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.Versioning;
-using NuGet;
 
 namespace Orchard.Packaging.Services
 {
-    public class FileBasedProjectSystem : IProjectSystem
+    /// <summary>
+    /// The files of the web site in which the content files of the packages are installed.
+    /// </summary>
+    public class FileBasedProjectSystem
     {
-        private const string NetFrameworkIdentifier = ".NETFramework";
         private const string BinDir = "bin";
         private DateTime? _writeTimeUtcForAddedFiles;
 
@@ -25,23 +25,6 @@ namespace Orchard.Packaging.Services
         public string Root { get; }
 
         public virtual string ProjectName => Root;
-
-        private FrameworkName _targetFramework;
-        private ILogger _logger;
-
-        public ILogger Logger
-        {
-            get
-            {
-                return _logger ?? NullLogger.Instance;
-            }
-            set
-            {
-                _logger = value;
-            }
-        }
-
-        public virtual FrameworkName TargetFramework => _targetFramework ?? (_targetFramework = new FrameworkName(NetFrameworkIdentifier, typeof(string).Assembly.GetNameSafe().Version));
 
         public string GetFullPath(string path)
         {
@@ -220,9 +203,9 @@ namespace Orchard.Packaging.Services
 
         private static string EnsureTrailingSlash(string path)
         {
-            if (!path.EndsWith("\\", StringComparison.Ordinal))
+            if (!path.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
             {
-                path += "\\";
+                path += Path.DirectorySeparatorChar;
             }
             return path;
         }

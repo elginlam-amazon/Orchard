@@ -5,6 +5,7 @@ using log4net;
 using log4net.Config;
 using Orchard.Environment;
 
+using Orchard.Environment.Configuration;
 namespace Orchard.Logging
 {
     public class OrchardLog4netFactory : AbstractLoggerFactory
@@ -12,7 +13,7 @@ namespace Orchard.Logging
         private static bool _isFileWatched = false;
 
         public OrchardLog4netFactory(IHostEnvironment hostEnvironment)
-            : this(ConfigurationManager.AppSettings["log4net.Config"], hostEnvironment) { }
+            : this(OrchardConfiguration.GetAppSetting("log4net.Config"), hostEnvironment) { }
 
         public OrchardLog4netFactory(string configFilename, IHostEnvironment hostEnvironment)
         {

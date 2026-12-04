@@ -1,4 +1,4 @@
-using System.Web;
+using Microsoft.AspNetCore.StaticFiles;
 
 namespace Orchard.FileSystems.Media
 {
@@ -7,6 +7,7 @@ namespace Orchard.FileSystems.Media
     /// </summary>
     public class ConfigurationMimeTypeProvider : IMimeTypeProvider
     {
+        private static readonly FileExtensionContentTypeProvider _contentTypeProvider = new FileExtensionContentTypeProvider();
 
         /// <summary>
         /// Returns the mime-type of the specified file path.
@@ -14,7 +15,8 @@ namespace Orchard.FileSystems.Media
         public string GetMimeType(string path)
         {
             // Returns "application/octet-stream" for unmapped / unkown file types.
-            return MimeMapping.GetMimeMapping(path);
+            string contentType;
+            return _contentTypeProvider.TryGetContentType(path, out contentType) ? contentType : "application/octet-stream";
         }
     }
 }

@@ -1,5 +1,5 @@
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System.Web.UI;
 
 namespace Orchard.OutputCache.Helpers

@@ -1,17 +1,10 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.Collections.Specialized;
-using System.Globalization;
-using System.IO;
-using System.Web;
-using System.Web.Caching;
-using System.Web.Hosting;
-using System.Web.Instrumentation;
-using System.Web.Mvc;
-using System.Web.Routing;
 using Autofac;
-using Orchard.Mvc.Extensions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 using Orchard.Settings;
 
@@ -23,27 +16,21 @@ namespace Orchard.Mvc
 
         protected override void Load(ContainerBuilder moduleBuilder)
         {
-            moduleBuilder.RegisterType<ShellRoute>().InstancePerDependency();
-
-            moduleBuilder.Register(HttpContextBaseFactory).As<HttpContextBase>().InstancePerDependency();
-            moduleBuilder.Register(RequestContextFactory).As<RequestContext>().InstancePerDependency();
-            moduleBuilder.Register(UrlHelperFactory).As<UrlHelper>().InstancePerDependency();
+            moduleBuilder.Register(HttpContextFactory).As<HttpContext>().InstancePerDependency();
+            moduleBuilder.Register(ActionContextFactory).As<ActionContext>().InstancePerDependency();
+            moduleBuilder.Register(UrlHelperFactory).As<IUrlHelper>().InstancePerDependency();
         }
 
-        static HttpContextBase HttpContextBaseFactory(IComponentContext context)
+        static HttpContext HttpContextFactory(IComponentContext context)
         {
-
             var httpContext = context.Resolve<IHttpContextAccessor>().Current();
             if (httpContext != null)
                 return httpContext;
 
             var siteService = context.Resolve<ISiteService>();
 
-            // Wrapping the code accessing the SiteSettings in a function that will be executed later (in HttpContextPlaceholder),
-            // so that the RequestContext will have been established when the time comes to actually load the site settings,
-            // which requires activating the Site content item, which in turn requires a UrlHelper, which in turn requires a RequestContext,
-            // thus preventing a StackOverflowException.
-
+            // Wrapping the code accessing the SiteSettings in a function that will be executed later,
+            // so that the site settings are only loaded when the request of the stand-in context is accessed.
             var baseUrl = new Func<string>(() =>
             {
                 var s = siteService.GetSiteSettings().BaseUrl;
@@ -52,274 +39,50 @@ namespace Orchard.Mvc
                 return string.IsNullOrEmpty(s) ? "http://localhost" : s;
             });
 
-            return new HttpContextPlaceholder(baseUrl);
+            return CreateBackgroundHttpContext(baseUrl(), context.ResolveOptional<IServiceProvider>());
         }
 
-        static RequestContext RequestContextFactory(IComponentContext context)
+        static ActionContext ActionContextFactory(IComponentContext context)
         {
+            var httpContext = HttpContextFactory(context);
 
-            var httpContext = HttpContextBaseFactory(context);
-
-            if (!httpContext.IsBackgroundContext())
+            var routeData = httpContext.GetRouteData() ?? new RouteData();
+            if (routeData.Routers.Count == 0)
             {
-
-                var mvcHandler = httpContext.Handler as MvcHandler;
-                if (mvcHandler != null)
-                {
-                    return mvcHandler.RequestContext;
-                }
-
-                var hasRequestContext = httpContext.Handler as IHasRequestContext;
-                if (hasRequestContext != null)
-                {
-                    if (hasRequestContext.RequestContext != null)
-                        return hasRequestContext.RequestContext;
-                }
-            }
-            else if (httpContext is HttpContextPlaceholder)
-            {
-                return ((HttpContextPlaceholder)httpContext).RequestContext;
+                // Background contexts are not routed: use the published routes to generate URLs.
+                routeData.Routers.Add(context.Resolve<OrchardRouteCollection>());
             }
 
-            return new RequestContext(httpContext, new RouteData());
+            return new ActionContext(httpContext, routeData, new ActionDescriptor());
         }
 
-        static UrlHelper UrlHelperFactory(IComponentContext context)
+        static IUrlHelper UrlHelperFactory(IComponentContext context)
         {
-            return new UrlHelper(context.Resolve<RequestContext>(), context.Resolve<RouteCollection>());
+            return ViewContextFactory.CreateUrlHelper(context.Resolve<ActionContext>());
         }
 
         /// <summary>
-        /// Standin context for background tasks.
+        /// Creates a stand-in context for background tasks, based on the base URL of the site.
         /// </summary>
-        public class HttpContextPlaceholder : HttpContextBase, IDisposable
+        public static HttpContext CreateBackgroundHttpContext(string baseUrl, IServiceProvider requestServices = null)
         {
-            private HttpContext _httpContext;
-            private HttpRequestPlaceholder _request;
-            private readonly Lazy<string> _baseUrl;
-            private readonly IDictionary _items = new Dictionary<object, object>();
+            var uri = new Uri(string.IsNullOrEmpty(baseUrl) ? "http://localhost" : baseUrl);
+            var httpContext = new DefaultHttpContext();
 
-            public HttpContextPlaceholder(Func<string> baseUrl)
-            {
-                _baseUrl = new Lazy<string>(baseUrl);
-            }
+            httpContext.Items[IsBackgroundHttpContextKey] = true;
+            httpContext.Request.Scheme = uri.Scheme;
+            httpContext.Request.Host = uri.IsDefaultPort ? new HostString(uri.Host) : new HostString(uri.Host, uri.Port);
+            httpContext.Request.PathBase = new PathString(uri.AbsolutePath.TrimEnd('/'));
+            httpContext.Request.Path = new PathString("/");
+            httpContext.Request.Method = "";
+            httpContext.Request.Headers.UserAgent = "Placeholder";
+            httpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+            httpContext.Connection.LocalIpAddress = System.Net.IPAddress.Loopback;
 
-            public void Dispose()
-            {
-                _httpContext = null;
-                if (HttpContext.Current != null)
-                    HttpContext.Current = null;
-            }
+            if (requestServices != null)
+                httpContext.RequestServices = requestServices;
 
-            public override HttpRequestBase Request
-            {
-
-                // Note: To fully resolve the baseUrl, some factories are needed (HttpContextBase, RequestContext...),
-                // so, doing this in such a factory creates a circular dependency (see HttpContextBase factory comments).
-
-                // When rendering a view in a background task, an Html Helper can access HttpContext.Current directly,
-                // so, here we create a fake HttpContext based on the baseUrl, and use it to update HttpContext.Current.
-                // We cannot do this before in a factory (see note above), anyway, by doing this on each Request access,
-                // we have a better chance to maintain the HttpContext.Current state even with some asynchronous code.
-
-                get
-                {
-                    if (_httpContext == null)
-                    {
-                        var httpContext = new HttpContext(new HttpRequest("", _baseUrl.Value, ""), new HttpResponse(new StringWriter()));
-                        httpContext.Items[IsBackgroundHttpContextKey] = true;
-                        _httpContext = httpContext;
-                    }
-
-                    if (HttpContext.Current != _httpContext)
-                        HttpContext.Current = _httpContext;
-
-                    if (_request == null)
-                    {
-                        _request = new HttpRequestPlaceholder(this, _baseUrl);
-                    }
-                    return _request;
-                }
-            }
-
-            internal RequestContext RequestContext
-            {
-
-                // Uses the Request object but without creating an HttpContext which would need to resolve the baseUrl,
-                // so, can be used by the RequestContext factory without creating a circular dependency (see note above).
-
-                get
-                {
-                    if (_request == null)
-                    {
-                        _request = new HttpRequestPlaceholder(this, _baseUrl);
-                    }
-                    return _request.RequestContext;
-                }
-            }
-
-            public override HttpSessionStateBase Session => new HttpSessionStatePlaceholder();
-
-            public override IHttpHandler Handler { get; set; }
-
-            public override HttpResponseBase Response => new HttpResponsePlaceholder();
-
-            public override IDictionary Items => _items;
-
-            public override PageInstrumentationService PageInstrumentation => new PageInstrumentationService();
-
-            public override Cache Cache => HttpRuntime.Cache;
-
-            public override HttpServerUtilityBase Server => new HttpServerUtilityPlaceholder();
-
-            public override object GetService(Type serviceType)
-            {
-                return null;
-            }
-        }
-
-        public class HttpSessionStatePlaceholder : HttpSessionStateBase
-        {
-            public override object this[string name]
-            {
-                get
-                {
-                    return null;
-                }
-            }
-        }
-
-        public class HttpResponsePlaceholder : HttpResponseBase
-        {
-            public override string ApplyAppPathModifier(string virtualPath)
-            {
-                return virtualPath;
-            }
-
-            public override HttpCookieCollection Cookies => new HttpCookieCollection();
-        }
-
-        /// <summary>
-        /// standin context for background tasks. 
-        /// </summary>
-        public class HttpRequestPlaceholder : HttpRequestBase
-        {
-            private HttpContextBase _httpContext;
-            private RequestContext _requestContext;
-            private readonly Lazy<string> _baseUrl;
-            private readonly NameValueCollection _queryString = new NameValueCollection();
-            private Uri _uri;
-
-            public HttpRequestPlaceholder(HttpContextBase httpContext, Lazy<string> baseUrl)
-            {
-                _httpContext = httpContext;
-                _baseUrl = baseUrl;
-            }
-
-            public override RequestContext RequestContext
-            {
-                get
-                {
-                    if (_requestContext == null)
-                    {
-                        _requestContext = new RequestContext(_httpContext, new RouteData());
-                    }
-                    return _requestContext;
-                }
-            }
-
-            public override NameValueCollection QueryString => _queryString;
-
-            public override string RawUrl => Url.OriginalString;
-
-            /// <summary>
-            /// anonymous identity provided for background task.
-            /// </summary>
-            public override bool IsAuthenticated => false;
-
-            /// <summary>
-            /// Create an anonymous ID the same way as ASP.NET would.
-            /// Some users of an HttpRequestPlaceHolder object could expect this,
-            /// say CookieCultureSelector from module Orchard.CulturePicker.
-            /// </summary>
-            public override string AnonymousID => Guid.NewGuid().ToString("D", CultureInfo.InvariantCulture);
-
-            // empty collection provided for background operation
-            public override NameValueCollection Form => new NameValueCollection();
-
-            public override Uri Url
-            {
-                get
-                {
-                    if (_uri == null)
-                    {
-                        _uri = new Uri(_baseUrl.Value);
-                    }
-                    return _uri;
-                }
-            }
-
-            public override NameValueCollection Headers => new NameValueCollection { { "Host", Url.Authority } };
-
-            public override string HttpMethod => "";
-
-            public override NameValueCollection Params => new NameValueCollection();
-
-            public override string AppRelativeCurrentExecutionFilePath => "~/";
-
-            public override string ApplicationPath => Url.LocalPath;
-
-            public override NameValueCollection ServerVariables
-            {
-                get
-                {
-                    return new NameValueCollection {
-                        { "SERVER_PORT", Url.Port.ToString(CultureInfo.InvariantCulture) },
-                        { "HTTP_HOST", Url.Authority.ToString(CultureInfo.InvariantCulture) },
-
-                    };
-                }
-            }
-
-            public override HttpCookieCollection Cookies => new HttpCookieCollection();
-
-            public override bool IsLocal => true;
-
-            public override string Path => "/";
-
-            public override string UserAgent => "Placeholder";
-
-            public override string UserHostAddress => "127.0.0.1";
-
-            public override string[] UserLanguages => new string[0];
-
-            public override HttpBrowserCapabilitiesBase Browser => new HttpBrowserCapabilitiesPlaceholder();
-        }
-
-        public class HttpBrowserCapabilitiesPlaceholder : HttpBrowserCapabilitiesBase
-        {
-            public override string this[string key]
-            {
-                get
-                {
-                    return "";
-                }
-            }
-
-            public override bool IsMobileDevice => false;
-            public override string Browser => "Placeholder";
-            public override bool Cookies => true;
-            public override ArrayList Browsers => new ArrayList();
-        }
-
-        public class HttpServerUtilityPlaceholder : HttpServerUtilityBase
-        {
-            public override int ScriptTimeout { get; set; }
-
-            public override string MapPath(string path)
-            {
-                return HostingEnvironment.MapPath(path);
-            }
+            return httpContext;
         }
     }
 }

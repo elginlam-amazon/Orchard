@@ -30,8 +30,8 @@ namespace Orchard.Redis.Configuration
             var _tenantSettingsKey = _shellSettings.Name + ":" + service;
             var _defaultSettingsKey = service;
 
-            var connectionStringSettings = ConfigurationManager.ConnectionStrings[_tenantSettingsKey]
-                ?? ConfigurationManager.ConnectionStrings[_defaultSettingsKey];
+            var connectionStringSettings = OrchardConfiguration.GetConnectionStringSettings(_tenantSettingsKey)
+                ?? OrchardConfiguration.GetConnectionStringSettings(_defaultSettingsKey);
 
             if (connectionStringSettings == null)
             {

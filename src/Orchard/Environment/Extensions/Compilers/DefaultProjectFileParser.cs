@@ -12,6 +12,7 @@ namespace Orchard.Environment.Extensions.Compilers
     public class DefaultProjectFileParser : IProjectFileParser
     {
         private readonly IWebSiteFolder _webSiteFolder;
+
         private readonly ICacheManager _cacheManager;
 
         public DefaultProjectFileParser(IWebSiteFolder webSiteFolder, ICacheManager cacheManager)
@@ -37,10 +38,26 @@ namespace Orchard.Environment.Extensions.Compilers
                     }
 
                     string content = _webSiteFolder.ReadFile(virtualPath);
+                    ProjectFileDescriptor descriptor;
+                    XDocument document;
                     using (var reader = new StringReader(content))
                     {
-                        return Parse(reader);
+                        document = XDocument.Load(XmlReader.Create(reader));
+                        descriptor = Parse(document);
                     }
+
+                    if (string.IsNullOrEmpty(descriptor.AssemblyName))
+                    {
+                        descriptor.AssemblyName = Path.GetFileNameWithoutExtension(virtualPath);
+                    }
+
+                    // SDK-style projects include the source files of the project folder by default.
+                    if (IsSdkProject(document) && !descriptor.SourceFilenames.Any())
+                    {
+                        descriptor.SourceFilenames = GetDefaultSourceFilenames(document, virtualPath).ToArray();
+                    }
+
+                    return descriptor;
                 });
         }
 
@@ -55,6 +72,12 @@ namespace Orchard.Environment.Extensions.Compilers
         public ProjectFileDescriptor Parse(TextReader reader)
         {
             var document = XDocument.Load(XmlReader.Create(reader));
+            return Parse(document);
+        }
+
+        private static ProjectFileDescriptor Parse(XDocument document)
+        {
+            RemoveNamespaces(document);
             return new ProjectFileDescriptor
             {
                 AssemblyName = GetAssemblyName(document),
@@ -69,8 +92,8 @@ namespace Orchard.Environment.Extensions.Compilers
                 .Elements(ns("Project"))
                 .Elements(ns("PropertyGroup"))
                 .Elements(ns("AssemblyName"))
-                .Single()
-                .Value;
+                .Select(e => e.Value)
+                .SingleOrDefault();
         }
 
         private static IEnumerable<string> GetSourceFilenames(XDocument document)
@@ -124,6 +147,34 @@ namespace Orchard.Environment.Extensions.Compilers
             return assemblyReferences.Union(projectReferences);
         }
 
+        private static bool IsSdkProject(XDocument document)
+        {
+            return document.Root != null && document.Root.Attribute("Sdk") != null;
+        }
+
+        private IEnumerable<string> GetDefaultSourceFilenames(XDocument document, string virtualPath)
+        {
+            var projectFolder = Path.GetDirectoryName(OrchardHostingEnvironment.MapPath(virtualPath) ?? "");
+            if (string.IsNullOrEmpty(projectFolder) || !Directory.Exists(projectFolder))
+                return Enumerable.Empty<string>();
+
+            // Folders excluded with Compile Remove="Folder/**" (e.g. nested test projects).
+            var removedFolders = document
+                .Elements(ns("Project"))
+                .Elements(ns("ItemGroup"))
+                .Elements(ns("Compile"))
+                .Attributes("Remove")
+                .Select(a => a.Value.Replace('\\', '/').TrimEnd('*', '/'))
+                .Where(v => v.Length > 0)
+                .ToList();
+            removedFolders.Add("bin");
+            removedFolders.Add("obj");
+
+            return Directory.EnumerateFiles(projectFolder, "*.cs", SearchOption.AllDirectories)
+                .Select(f => f.Substring(projectFolder.Length + 1).Replace(Path.DirectorySeparatorChar, '/'))
+                .Where(f => !removedFolders.Any(r => f.Equals(r, System.StringComparison.OrdinalIgnoreCase) || f.StartsWith(r + "/", System.StringComparison.OrdinalIgnoreCase)));
+        }
+
         private static string ExtractAssemblyName(string value)
         {
             int index = value.IndexOf(',');
@@ -132,7 +183,20 @@ namespace Orchard.Environment.Extensions.Compilers
 
         private static XName ns(string name)
         {
-            return XName.Get(name, "http://schemas.microsoft.com/developer/msbuild/2003");
+            return XName.Get(name);
+        }
+
+        /// <summary>
+        /// Removes the MSBuild 2003 namespace of legacy project files, so that legacy and SDK-style projects are read the same way.
+        /// </summary>
+        private static XDocument RemoveNamespaces(XDocument document)
+        {
+            foreach (var element in document.Descendants())
+            {
+                element.Name = element.Name.LocalName;
+                element.Attributes().Where(a => a.IsNamespaceDeclaration).Remove();
+            }
+            return document;
         }
     }
 }

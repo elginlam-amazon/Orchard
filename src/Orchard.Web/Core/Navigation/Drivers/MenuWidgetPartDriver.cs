@@ -12,6 +12,7 @@ using Orchard.Localization;
 using Orchard.UI.Navigation;
 using Orchard.Utility.Extensions;
 
+using Microsoft.AspNetCore.Routing;
 namespace Orchard.Core.Navigation.Drivers
 {
     public class MenuWidgetPartDriver : ContentPartDriver<MenuWidgetPart>
@@ -77,7 +78,7 @@ namespace Orchard.Core.Navigation.Drivers
                 menuItems = localized;
 
                 var request = _workContextAccessor.GetContext().HttpContext.Request;
-                var routeData = request.RequestContext.RouteData;
+                var routeData = request.HttpContext.GetRouteData();
                 var selectedPath = NavigationHelper.SetSelectedPath(menuItems, request, routeData);
                 var menuShape = shapeHelper.Menu();
 

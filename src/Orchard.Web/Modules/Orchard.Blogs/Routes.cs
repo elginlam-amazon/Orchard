@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Blogs.Routing;
 using Orchard.Mvc.Routes;
 
@@ -23,7 +23,7 @@ namespace Orchard.Blogs
         {
             var routeDescriptors = new[] {
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/Create",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -33,11 +33,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary(),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Edit",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -47,11 +46,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Remove",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -61,11 +59,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -75,11 +72,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Posts/Create",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -89,11 +85,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/Posts/CreateWithoutBlog",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -103,11 +98,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Posts/{postId}/Edit",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -117,11 +111,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Posts/{postId}/Delete",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -131,11 +124,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Posts/{postId}/Publish",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -145,11 +137,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs/{blogId}/Posts/{postId}/Unpublish",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -159,11 +150,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary (),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Admin/Blogs",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -173,11 +163,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary(),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "Blogs",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -187,11 +176,10 @@ namespace Orchard.Blogs
                                                          new RouteValueDictionary(),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "{*path}",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -203,12 +191,11 @@ namespace Orchard.Blogs
                                                                                   },
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  },
                              new RouteDescriptor {
                                                      Priority = 11,
-                                                     Route = new Route(
+                                                     Route = new MvcRoute(
                                                          "{*path}",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"},
@@ -220,8 +207,7 @@ namespace Orchard.Blogs
                                                                                   },
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Blogs"}
-                                                                                  },
-                                                         new MvcRouteHandler())
+                                                                                  })
                                                  }
                          };
 

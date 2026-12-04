@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
+using Orchard.Mvc;
 namespace Orchard.ContentManagement.Handlers
 {
     public class ContentItemTemplates<TContent> : TemplateFilterBase<TContent> where TContent : class, IContent

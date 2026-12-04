@@ -3,12 +3,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
-using System.Web.Http.Controllers;
-using System.Web.Mvc;
 using Autofac;
 using Autofac.Builder;
-using Autofac.Configuration;
 using Autofac.Core;
 using Autofac.Features.Indexed;
 using Orchard.Environment.AutofacUtil;
@@ -246,8 +242,8 @@ namespace Orchard.Environment.ShellBuilders
                         var serviceKeyType = item.Type;
                         RegisterType(builder, item)
                             .EnableDynamicProxy(dynamicProxyContext)
-                            .Keyed<IController>(serviceKeyName)
-                            .Keyed<IController>(serviceKeyType)
+                            .Keyed<Microsoft.AspNetCore.Mvc.Controller>(serviceKeyName)
+                            .Keyed<Microsoft.AspNetCore.Mvc.Controller>(serviceKeyType)
                             .WithMetadata("ControllerType", item.Type)
                             .InstancePerDependency();
                     }
@@ -258,8 +254,8 @@ namespace Orchard.Environment.ShellBuilders
                         var serviceKeyType = item.Type;
                         RegisterType(builder, item)
                             .EnableDynamicProxy(dynamicProxyContext)
-                            .Keyed<IHttpController>(serviceKeyName)
-                            .Keyed<IHttpController>(serviceKeyType)
+                            .Keyed<Microsoft.AspNetCore.Mvc.ControllerBase>(serviceKeyName)
+                            .Keyed<Microsoft.AspNetCore.Mvc.ControllerBase>(serviceKeyType)
                             .WithMetadata("ControllerType", item.Type)
                             .InstancePerDependency();
                     }
@@ -267,19 +263,19 @@ namespace Orchard.Environment.ShellBuilders
                     // Register code-only registrations specific to a shell
                     _shellContainerRegistrations.Registrations(builder);
 
-                    var optionalShellByNameConfig = HostingEnvironment.MapPath("~/Config/Sites." + settings.Name + ".config");
+                    var optionalShellByNameConfig = OrchardHostingEnvironment.MapPath("~/Config/Sites." + settings.Name + ".config");
                     if (File.Exists(optionalShellByNameConfig))
                     {
-                        builder.RegisterModule(new ConfigurationSettingsReader(ConfigurationSettingsReaderConstants.DefaultSectionName, optionalShellByNameConfig));
+                        builder.RegisterModule(AutofacConfiguration.CreateModule(optionalShellByNameConfig));
                     }
                     else
                     {
-                        var optionalShellConfig = HostingEnvironment.MapPath("~/Config/Sites.config");
+                        var optionalShellConfig = OrchardHostingEnvironment.MapPath("~/Config/Sites.config");
                         if (File.Exists(optionalShellConfig))
-                            builder.RegisterModule(new ConfigurationSettingsReader(ConfigurationSettingsReaderConstants.DefaultSectionName, optionalShellConfig));
+                            builder.RegisterModule(AutofacConfiguration.CreateModule(optionalShellConfig));
                     }
 
-                    var optionalComponentsConfig = HostingEnvironment.MapPath("~/Config/HostComponents.config");
+                    var optionalComponentsConfig = OrchardHostingEnvironment.MapPath("~/Config/HostComponents.config");
                     if (File.Exists(optionalComponentsConfig))
                         builder.RegisterModule(new HostComponentsConfigModule(optionalComponentsConfig));
                 });

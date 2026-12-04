@@ -1,13 +1,14 @@
 using System;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using System.Xml.Linq;
 using Orchard.ContentManagement;
 using Orchard.Core.Feeds.Models;
 using Orchard.Mvc.Extensions;
 using Orchard.Services;
 
+using Orchard.Mvc;
 namespace Orchard.Core.Feeds.StandardBuilders
 {
     public class CorePartsFeedItemBuilder : IFeedItemBuilder
@@ -46,7 +47,7 @@ namespace Orchard.Core.Feeds.StandardBuilders
 
                     context.Response.Contextualize(requestContext =>
                     {
-                        var urlHelper = new UrlHelper(requestContext, _routes);
+                        var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                         var uriBuilder = new UriBuilder(urlHelper.MakeAbsolute("/")) { Path = urlHelper.RouteUrl(inspector.Link) };
                         link.Add(uriBuilder.Uri.OriginalString);
                         guid.Add(uriBuilder.Uri.OriginalString);
@@ -74,7 +75,7 @@ namespace Orchard.Core.Feeds.StandardBuilders
                     var feedItem1 = feedItem;
                     context.Response.Contextualize(requestContext =>
                     {
-                        var urlHelper = new UrlHelper(requestContext, _routes);
+                        var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                         context.Builder.AddProperty(context, feedItem1, "link", urlHelper.RouteUrl(inspector.Link));
                     });
                     context.Builder.AddProperty(context, feedItem, "title", inspector.Title);

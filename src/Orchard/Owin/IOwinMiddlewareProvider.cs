@@ -12,7 +12,7 @@ namespace Orchard.Owin
     public interface IOwinMiddlewareProvider : IDependency
     {
         /// <summary>
-        /// Gets <see cref="OwinMiddlewareRegistration"/> objects that will be used to alter the Orchard Owin pipeline.
+        /// Gets <see cref="OwinMiddlewareRegistration"/> objects that will be used to alter the Orchard request pipeline.
         /// </summary>
         /// <returns><see cref="OwinMiddlewareRegistration"/> objects that will be used to alter the Orchard Owin pipeline.</returns>
         IEnumerable<OwinMiddlewareRegistration> GetOwinMiddlewares();

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Lists
@@ -12,7 +12,7 @@ namespace Orchard.Lists
             var routeDescriptors = new[] {
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Admin/Lists/TreeViewSource",
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"},
@@ -22,13 +22,12 @@ namespace Orchard.Lists
                         new RouteValueDictionary(),
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
 
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Admin/Lists/{containerId}/{filterByContentType}",
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"},
@@ -42,13 +41,12 @@ namespace Orchard.Lists
                         },
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
 
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Admin/Lists/Choose/From/Orphaned/To/{targetContainerId}/{filterByContentType}",
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"},
@@ -63,12 +61,11 @@ namespace Orchard.Lists
                         },
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Admin/Lists/Choose/From/{sourceContainerId}/To/{targetContainerId}/{filterByContentType}",
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"},
@@ -83,8 +80,7 @@ namespace Orchard.Lists
                         },
                         new RouteValueDictionary {
                             {"area", "Orchard.Lists"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
             };
 

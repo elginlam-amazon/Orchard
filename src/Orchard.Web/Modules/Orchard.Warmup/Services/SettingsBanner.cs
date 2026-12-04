@@ -1,9 +1,11 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Orchard.Localization;
 using Orchard.UI.Admin.Notification;
 using Orchard.UI.Notify;
 
+using Orchard.Mvc;
 namespace Orchard.Warmup.Services
 {
     public class SettingsBanner : INotificationProvider
@@ -24,7 +26,7 @@ namespace Orchard.Warmup.Services
         {
             if (string.IsNullOrWhiteSpace(_orchardServices.WorkContext.CurrentSite.BaseUrl))
             {
-                var urlHelper = new UrlHelper(_workContext.HttpContext.Request.RequestContext);
+                var urlHelper = ViewContextFactory.CreateUrlHelper(_workContext.HttpContext.ToActionContext());
                 var url = urlHelper.Action("Index", "Admin", new { Area = "Settings" });
                 yield return new NotifyEntry { Message = T("The Warmup feature needs the <a href=\"{0}\">Base Url site setting</a> to be set.", url), Type = NotifyType.Warning };
             }

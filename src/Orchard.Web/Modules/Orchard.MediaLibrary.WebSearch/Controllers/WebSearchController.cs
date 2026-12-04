@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Net;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.ContentManagement;
 using Orchard.Environment.Extensions;
 using Orchard.FileSystems.Media;
@@ -42,13 +42,13 @@ namespace Orchard.MediaLibrary.Controllers
         {
             if (!_mediaLibraryService.CheckMediaFolderPermission(Permissions.SelectMediaContent, folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             // Check permission
             if (!_mediaLibraryService.CanManageMediaFolder(folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var viewModel = new ImportMediaViewModel
@@ -61,7 +61,7 @@ namespace Orchard.MediaLibrary.Controllers
             {
                 var replaceMedia = Services.ContentManager.Get<MediaPart>(replaceId.Value);
                 if (replaceMedia == null)
-                    return HttpNotFound();
+                    return NotFound();
 
                 viewModel.Replace = replaceMedia;
             }
@@ -73,12 +73,12 @@ namespace Orchard.MediaLibrary.Controllers
         public ActionResult Import(string folderPath, string type, string url)
         {
             if (!_mediaLibraryService.CheckMediaFolderPermission(Permissions.ImportMediaContent, folderPath))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             // Check permission
             if (!_mediaLibraryService.CanManageMediaFolder(folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var settings = Services.WorkContext.CurrentSite.As<MediaLibrarySettingsPart>();
@@ -112,17 +112,17 @@ namespace Orchard.MediaLibrary.Controllers
         public ActionResult Replace(int replaceId, string type, string url)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageOwnMedia))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var replaceMedia = Services.ContentManager.Get<MediaPart>(replaceId);
             if (replaceMedia == null)
-                return HttpNotFound();
+                return NotFound();
 
             // Check permission
             if (!(_mediaLibraryService.CheckMediaFolderPermission(Permissions.EditMediaContent, replaceMedia.FolderPath) && _mediaLibraryService.CheckMediaFolderPermission(Permissions.ImportMediaContent, replaceMedia.FolderPath))
                 && !_mediaLibraryService.CanManageMediaFolder(replaceMedia.FolderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var settings = Services.WorkContext.CurrentSite.As<MediaLibrarySettingsPart>();

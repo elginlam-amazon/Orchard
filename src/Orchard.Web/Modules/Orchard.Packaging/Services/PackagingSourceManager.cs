@@ -87,18 +87,9 @@ namespace Orchard.Packaging.Services
         {
             var galleryFeedContext = new GalleryFeedContext(new Uri(source.FeedUrl)) { IgnoreMissingProperties = true };
 
-            // Setup compression
-            galleryFeedContext.SendingRequest += (o, e) =>
-            {
-                if (e.Request is HttpWebRequest)
-                {
-                    (e.Request as HttpWebRequest).AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-                }
-            };
-
-            // Include screenshots if needed
+            // Include screenshots if needed (the responses are compressed)
             IQueryable<PublishedPackage> packages = includeScreenshots
-                ? galleryFeedContext.Packages.Expand("Screenshots")
+                ? galleryFeedContext.PackagesWithScreenshots
                 : galleryFeedContext.Packages;
 
             if (query != null)

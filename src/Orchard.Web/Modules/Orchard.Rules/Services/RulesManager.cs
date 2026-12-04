@@ -6,8 +6,10 @@ using Orchard.Forms.Services;
 using Orchard.Localization;
 using Orchard.Logging;
 using Orchard.Rules.Models;
+using ActionContext = Orchard.Rules.Models.ActionContext;
 using Orchard.Tokens;
 
+using Microsoft.AspNetCore.Mvc;
 namespace Orchard.Rules.Services
 {
     public class RulesManager : IRulesManager

@@ -1,11 +1,13 @@
 using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Html;
 using Orchard.ContentManagement;
 using Orchard.DisplayManagement;
 using Orchard.DisplayManagement.Descriptors;
 using Orchard.Environment;
 using Orchard.UI.Navigation;
 
+using Microsoft.AspNetCore.Routing;
 // ReSharper disable InconsistentNaming
 
 namespace Orchard.ContentPicker.Services
@@ -40,7 +42,7 @@ namespace Orchard.ContentPicker.Services
         }
 
         [Shape]
-        public IHtmlString ContentPickerNavigation(dynamic Display)
+        public IHtmlContent ContentPickerNavigation(dynamic Display)
         {
 
             IEnumerable<MenuItem> menuItems = _navigationManager.Value.BuildMenu("content-picker");
@@ -48,7 +50,7 @@ namespace Orchard.ContentPicker.Services
             var request = _workContext.Value.HttpContext.Request;
 
             // Set the currently selected path
-            Stack<MenuItem> selectedPath = NavigationHelper.SetSelectedPath(menuItems, request, request.RequestContext.RouteData);
+            Stack<MenuItem> selectedPath = NavigationHelper.SetSelectedPath(menuItems, request, request.HttpContext.GetRouteData());
 
             dynamic shapeFactory = _shapeFactory.Value;
 

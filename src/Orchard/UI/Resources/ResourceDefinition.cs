@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Web;
-using System.Web.Hosting;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Orchard.Environment;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace Orchard.UI.Resources
 {
@@ -344,11 +346,11 @@ namespace Orchard.UI.Resources
             {
                 if (VirtualPathUtility.IsAbsolute(url) || VirtualPathUtility.IsAppRelative(url))
                 {
-                    return HostingEnvironment.MapPath(url.Split(_queryStringChars)[0]);
+                    return OrchardHostingEnvironment.MapPath(url.Split(_queryStringChars)[0]);
                 }
                 if (!string.IsNullOrEmpty(BasePath))
                 {
-                    return HostingEnvironment.MapPath(VirtualPathUtility.Combine(BasePath, url.Split(_queryStringChars)[0]));
+                    return OrchardHostingEnvironment.MapPath(VirtualPathUtility.Combine(BasePath, url.Split(_queryStringChars)[0]));
                 }
             }
             return null;

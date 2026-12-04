@@ -8,7 +8,7 @@ namespace Orchard.DynamicForms.ValidationRules
     {
         public override void Validate(ValidateInputContext context)
         {
-            if (string.IsNullOrWhiteSpace(context.AttemptedValue))
+            if (string.IsNullOrWhiteSpace(context.AttemptedValue()))
             {
                 var message = GetValidationMessage(context);
                 context.ModelState.AddModelError(context.FieldName, message.Text);

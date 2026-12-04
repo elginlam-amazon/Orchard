@@ -11,7 +11,7 @@ namespace Orchard.DynamicForms.ValidationRules
         public override void Validate(ValidateInputContext context)
         {
             var targetValue = context.Values[TargetName];
-            if (!string.Equals(context.AttemptedValue, targetValue))
+            if (!string.Equals(context.AttemptedValue(), targetValue))
             {
                 var message = GetValidationMessage(context);
                 context.ModelState.AddModelError(context.FieldName, message.Text);

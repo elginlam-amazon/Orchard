@@ -1,5 +1,4 @@
 using System;
-using System.CodeDom;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -63,7 +62,7 @@ namespace Orchard.Environment.Extensions.Compilers
                 var directory = _virtualPathProvider.GetDirectoryName(context.VirtualPath);
                 foreach (var filename in projectFileDescriptor.SourceFilenames.Select(f => _virtualPathProvider.Combine(directory, f)))
                 {
-                    context.AssemblyBuilder.AddCodeCompileUnit(CreateCompileUnit(filename));
+                    context.AssemblyBuilder.AddSourceFile(_virtualPathProvider.MapPath(filename) ?? filename, GetContents(filename));
                 }
 
                 var addedReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -125,22 +124,8 @@ namespace Orchard.Environment.Extensions.Compilers
                 {
                     throw;
                 }
-                //Note: we need to embed the "e.Message" in the exception text because 
-                //      ASP.NET build manager "swallows" inner exceptions from this method.
                 throw new OrchardCoreException(T("Error compiling module \"{0}\" from file \"{1}\":\r\n{2}", moduleName, context.VirtualPath, ex.Message), ex);
             }
-        }
-
-        private CodeCompileUnit CreateCompileUnit(string virtualPath)
-        {
-            var contents = GetContents(virtualPath);
-            var unit = new CodeSnippetCompileUnit(contents);
-            var physicalPath = _virtualPathProvider.MapPath(virtualPath);
-            if (!string.IsNullOrEmpty(physicalPath))
-            {
-                unit.LinePragma = new CodeLinePragma(physicalPath, 1);
-            }
-            return unit;
         }
 
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Usage", "CA2202:Do not dispose objects multiple times")]

@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using System.Web.UI;
-using System.Web.WebPages;
 using Orchard.DisplayManagement.Implementation;
 using Orchard.Environment.Extensions;
 using Orchard.Logging;
@@ -16,14 +17,14 @@ namespace Orchard.Templates.Services
     public class RazorTemplateProcessor : TemplateProcessorImpl
     {
         private readonly IRazorCompiler _compiler;
-        private readonly HttpContextBase _httpContextBase;
+        private readonly HttpContext _httpContextBase;
         private readonly IWorkContextAccessor _wca;
 
         public override string Type => "Razor";
 
         public RazorTemplateProcessor(
             IRazorCompiler compiler,
-            HttpContextBase httpContextBase,
+            HttpContext httpContextBase,
             IWorkContextAccessor wca)
         {
 

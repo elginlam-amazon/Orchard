@@ -1,12 +1,14 @@
 using System;
 using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.Localization;
 using Orchard.Mvc.Extensions;
 using Orchard.Tokens;
 using Orchard.Workflows.Models;
 using Orchard.Workflows.Services;
 
+using Orchard.Mvc;
 namespace Orchard.Workflows.Tokens
 {
     public class SignalTokens : ITokenProvider
@@ -49,7 +51,7 @@ namespace Orchard.Workflows.Tokens
                            }
 
                            var url = "~/Workflows/Signal/Trigger?nonce=" + HttpUtility.UrlEncode(_signalService.Value.CreateNonce(contentItemId, token));
-                           return new UrlHelper(_workContextAccessor.GetContext().HttpContext.Request.RequestContext).MakeAbsolute(url);
+                           return ViewContextFactory.CreateUrlHelper(_workContextAccessor.GetContext().HttpContext.ToActionContext()).MakeAbsolute(url);
                        });
         }
     }

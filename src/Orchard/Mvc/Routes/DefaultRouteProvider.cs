@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 
 namespace Orchard.Mvc.Routes
 {
@@ -13,7 +12,7 @@ namespace Orchard.Mvc.Routes
             var routeDescriptor = new RouteDescriptor
             {
                 Priority = -20,
-                Route = new Route(
+                Route = new MvcRoute(
                     "{controller}/{action}/{id}",
                     new RouteValueDictionary {
                         {"controller", "home"},
@@ -22,8 +21,7 @@ namespace Orchard.Mvc.Routes
                     },
                     new RouteValueDictionary {
                         {"controller", new HomeOrAccount()}
-                    },
-                    new MvcRouteHandler())
+                    })
             };
 
             routes.Add(routeDescriptor);
@@ -32,7 +30,7 @@ namespace Orchard.Mvc.Routes
         //TEMP: this is hardcoded to allow base web app controllers to pass
         public class HomeOrAccount : IRouteConstraint
         {
-            public bool Match(HttpContextBase httpContext, Route route, string parameterName, RouteValueDictionary values, RouteDirection routeDirection)
+            public bool Match(HttpContext httpContext, IRouter route, string parameterName, RouteValueDictionary values, RouteDirection routeDirection)
             {
                 object value;
                 if (values.TryGetValue(parameterName, out value))

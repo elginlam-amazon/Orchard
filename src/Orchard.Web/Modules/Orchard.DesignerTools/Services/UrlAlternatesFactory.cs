@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.DisplayManagement.Implementation;
 using Orchard.Environment.Extensions;
 using Orchard.Mvc;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.DesignerTools.Services
 {
     [OrchardFeature("UrlAlternates")]
@@ -35,7 +36,7 @@ namespace Orchard.DesignerTools.Services
                 }
 
                 // extract each segment of the url
-                var urlSegments = VirtualPathUtility.ToAppRelative(request.Path.ToLower())
+                var urlSegments = VirtualPathUtility.ToAppRelative(request.GetFullPath().ToLower())
                     .Split('/')
                     .Skip(1) // ignore the heading ~ segment 
                     .Select(url => url.Replace("-", "__").Replace(".", "_")) // format the alternate

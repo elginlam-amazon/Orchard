@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.ContentManagement;
 using Orchard.FileSystems.Media;
 using Orchard.Forms.Services;
@@ -270,7 +271,7 @@ namespace Orchard.MediaProcessing.Services
             if (VirtualPathUtility.IsAppRelative(path))
             {
                 var request = _services.WorkContext.HttpContext.Request;
-                return new WebClient().OpenRead(new Uri(request.Url, VirtualPathUtility.ToAbsolute(path)));
+                return new WebClient().OpenRead(new Uri(request.GetUri(), VirtualPathUtility.ToAbsolute(path)));
             }
 
             return null;

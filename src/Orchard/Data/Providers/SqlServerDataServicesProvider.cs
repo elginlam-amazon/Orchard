@@ -20,7 +20,8 @@ namespace Orchard.Data.Providers
         public override IPersistenceConfigurer GetPersistenceConfigurer(bool createDatabase)
         {
 
-            var persistence = MsSqlConfiguration.MsSql2008;
+            // Microsoft.Data.SqlClient replaces System.Data.SqlClient on .NET.
+            var persistence = MsSqlConfiguration.MsSql2008.Driver<NHibernate.Driver.MicrosoftDataSqlClientDriver>();
             if (string.IsNullOrEmpty(_connectionString))
             {
                 throw new ArgumentException("The connection string is empty");

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Autofac.Features.Metadata;
 using Orchard.Caching;
 using Orchard.ContentManagement;
@@ -40,7 +41,7 @@ namespace Orchard.OutputCache.Controllers
         public ActionResult Index()
         {
             if (!Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("You do not have permission to manage output cache.")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var routeConfigs = new List<CacheRouteConfig>();
             var settings = Services.WorkContext.CurrentSite.As<CacheSettingsPart>();
@@ -114,14 +115,14 @@ namespace Orchard.OutputCache.Controllers
         public ActionResult IndexPost()
         {
             if (!Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("You do not have permission to manage output cache.")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var model = new IndexViewModel
             {
                 RouteConfigs = new List<CacheRouteConfig>()
             };
 
-            if (TryUpdateModel(model))
+            if (this.TryUpdateModel(model))
             {
                 var settings = Services.WorkContext.CurrentSite.As<CacheSettingsPart>();
                 settings.DefaultCacheDuration = model.DefaultCacheDuration;

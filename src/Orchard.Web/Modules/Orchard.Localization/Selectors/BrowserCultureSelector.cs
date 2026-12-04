@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment.Extensions;
 using Orchard.Localization.Services;
 
@@ -18,7 +18,7 @@ namespace Orchard.Localization.Selectors
             _cultureManager = cultureManager;
         }
 
-        public CultureSelectorResult GetCulture(HttpContextBase context)
+        public CultureSelectorResult GetCulture(HttpContext context)
         {
             if (context == null) return null;
 

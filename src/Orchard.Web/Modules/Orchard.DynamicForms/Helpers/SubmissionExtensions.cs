@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.DynamicForms.Models;
 
 namespace Orchard.DynamicForms.Helpers

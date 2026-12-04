@@ -1,5 +1,8 @@
 using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment;
 using Orchard.Environment.Configuration;
 using Orchard.Environment.Extensions.Models;
@@ -9,6 +12,7 @@ using Orchard.Mvc;
 using Orchard.Mvc.Filters;
 using Orchard.UI.Notify;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.MessageBus.Services
 {
     /// <summary>
@@ -51,7 +55,7 @@ namespace Orchard.MessageBus.Services
 
             if (httpContext == null) return;
 
-            httpContext.Items[TempDataKey] = filterContext.Controller.TempData;
+            httpContext.Items[TempDataKey] = filterContext.HttpContext.GetTempData();
         }
 
         public void Installing(Feature feature) { }

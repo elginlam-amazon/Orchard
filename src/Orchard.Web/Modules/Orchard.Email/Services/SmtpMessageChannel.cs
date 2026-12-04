@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Configuration;
 using System.IO;
 using System.Linq;
-using System.Net.Configuration;
 using System.Net.Mail;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Html;
 using MailKit.Security;
 using MimeKit;
 using Orchard.ContentManagement;
@@ -81,7 +80,7 @@ namespace Orchard.Email.Services
             // Apply default Body alteration for SmtpChannel.
             var template = _shapeFactory.Create("Template_Smtp_Wrapper", Arguments.From(new
             {
-                Content = new MvcHtmlString(emailMessage.Body)
+                Content = new HtmlString(emailMessage.Body)
             }));
 
             var mailMessage = new MimeMessage
@@ -134,7 +133,7 @@ namespace Orchard.Email.Services
                     // "From" address precendence: Current email message > site settings > configuration.
                     string.IsNullOrWhiteSpace(emailMessage.FromAddress)
                         ? string.IsNullOrWhiteSpace(_smtpSettings.FromAddress)
-                            ? ((SmtpSection)ConfigurationManager.GetSection("system.net/mailSettings/smtp")).From
+                            ? SmtpConfiguration.Get()?.From
                             : _smtpSettings.FromAddress
                         : emailMessage.FromAddress);
                 fromAddress.Name = string.IsNullOrWhiteSpace(emailMessage.FromName) ? _smtpSettings.FromName : emailMessage.FromName;
@@ -172,22 +171,27 @@ namespace Orchard.Email.Services
             // If no properties are set in the dashboard, use the web.config value.
             if (string.IsNullOrWhiteSpace(_smtpSettings.Host))
             {
-                var smtpSection = (SmtpSection)ConfigurationManager.GetSection("system.net/mailSettings/smtp");
-                if (smtpSection.DeliveryMethod != SmtpDeliveryMethod.Network)
+                var smtpSection = SmtpConfiguration.Get();
+                if (smtpSection == null)
                 {
-                    throw new NotSupportedException($"Only the {SmtpDeliveryMethod.Network} delivery method is supported, but "
-                        + $"{smtpSection.DeliveryMethod} delivery method is configured. Please check your Web.config.");
+                    throw new InvalidOperationException($"No SMTP host is configured in the site settings nor in the \"{SmtpConfiguration.SectionName}\" configuration section.");
+                }
+
+                if (!smtpSection.IsNetworkDelivery)
+                {
+                    throw new NotSupportedException($"Only the Network delivery method is supported, but "
+                        + $"{smtpSection.DeliveryMethod} delivery method is configured. Please check the \"{SmtpConfiguration.SectionName}\" configuration section.");
                 }
 
                 smtpConfiguration = new
                 {
-                    smtpSection.Network.Host,
-                    smtpSection.Network.Port,
-                    EncryptionMethod = smtpSection.Network.EnableSsl ? SmtpEncryptionMethod.SslTls : SmtpEncryptionMethod.None,
-                    AutoSelectEncryption = !smtpSection.Network.EnableSsl,
-                    RequireCredentials = smtpSection.Network.DefaultCredentials || !string.IsNullOrWhiteSpace(smtpSection.Network.UserName),
-                    smtpSection.Network.UserName,
-                    smtpSection.Network.Password,
+                    smtpSection.Host,
+                    smtpSection.Port,
+                    EncryptionMethod = smtpSection.EnableSsl ? SmtpEncryptionMethod.SslTls : SmtpEncryptionMethod.None,
+                    AutoSelectEncryption = !smtpSection.EnableSsl,
+                    RequireCredentials = smtpSection.DefaultCredentials || !string.IsNullOrWhiteSpace(smtpSection.UserName),
+                    smtpSection.UserName,
+                    smtpSection.Password,
                 };
             }
 

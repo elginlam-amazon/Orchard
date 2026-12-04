@@ -1,5 +1,5 @@
 using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System.Xml.Linq;
 using Orchard.Core.Feeds.Models;
 

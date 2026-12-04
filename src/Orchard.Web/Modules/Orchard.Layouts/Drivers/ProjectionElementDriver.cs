@@ -1,7 +1,13 @@
+using Orchard;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Http;
 using Orchard.ContentManagement;
 using Orchard.Core.Title.Models;
 using Orchard.Data;
@@ -22,6 +28,7 @@ using Orchard.Tokens;
 using Orchard.UI.Navigation;
 using DescribeContext = Orchard.Forms.Services.DescribeContext;
 
+using Orchard.Mvc;
 namespace Orchard.Layouts.Drivers
 {
     [OrchardFeature("Orchard.Layouts.Projections")]
@@ -76,7 +83,7 @@ namespace Orchard.Layouts.Drivers
             }
 
             // Retrieving paging parameters.
-            var queryString = _services.WorkContext.HttpContext.Request.QueryString;
+            var queryString = _services.WorkContext.HttpContext.Request.Query;
             var pageKey = string.IsNullOrWhiteSpace(element.PagerSuffix) ? "page" : "page-" + element.PagerSuffix;
             var page = 0;
 
@@ -84,7 +91,7 @@ namespace Orchard.Layouts.Drivers
             var pageSize = element.ItemsToDisplay;
 
             // Don't try to page if not necessary.
-            if (element.DisplayPager && queryString.AllKeys.Contains(pageKey))
+            if (element.DisplayPager && queryString.Keys.Contains(pageKey))
             {
                 int.TryParse(queryString[pageKey], out page);
             }
@@ -98,7 +105,7 @@ namespace Orchard.Layouts.Drivers
             // If pageSize is provided on the query string, ensure it is compatible within allowed limits.
             var pageSizeKey = "pageSize" + element.PagerSuffix;
 
-            if (queryString.AllKeys.Contains(pageSizeKey))
+            if (queryString.Keys.Contains(pageSizeKey))
             {
                 int qsPageSize;
 
@@ -204,7 +211,7 @@ namespace Orchard.Layouts.Drivers
             if (layout.GroupProperty != null)
             {
                 var groupPropertyId = layout.GroupProperty.Id;
-                var display = _displayHelperFactory.CreateHelper(new ViewContext { HttpContext = _services.WorkContext.HttpContext }, new ViewDataContainer());
+                var display = _displayHelperFactory.CreateHelper(ViewContextFactory.Create(_services.WorkContext.HttpContext), new ViewDataContainer());
 
                 // Index by PropertyWrapper shape.
                 var groups = layoutComponents.GroupBy(x =>
@@ -226,7 +233,7 @@ namespace Orchard.Layouts.Drivers
 
                     // Add the Context to the shape.
                     localResult.Context(renderLayoutContext);
-                    list.Add(_services.New.LayoutGroup(Key: new MvcHtmlString(group.Key), List: localResult));
+                    list.Add(_services.New.LayoutGroup(Key: new HtmlString(group.Key), List: localResult));
                 }
                 return;
             }

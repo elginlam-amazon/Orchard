@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Search
@@ -13,7 +13,7 @@ namespace Orchard.Search
             var routeDescriptors = new[] {
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route("Search/ContentPicker",
+                    Route = new MvcRoute("Search/ContentPicker",
                         new RouteValueDictionary {
                             {"area", "Orchard.Search"},
                             {"controller", "ContentPicker"},
@@ -22,12 +22,11 @@ namespace Orchard.Search
                         null,
                         new RouteValueDictionary {
                             {"area", "Orchard.Search"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route("Search/{searchIndex}",
+                    Route = new MvcRoute("Search/{searchIndex}",
                         new RouteValueDictionary {
                             {"area", "Orchard.Search"},
                             {"controller", "Search"},
@@ -37,12 +36,11 @@ namespace Orchard.Search
                         null,
                         new RouteValueDictionary {
                             {"area", "Orchard.Search"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
                 new RouteDescriptor {
                     Priority = 5,
-                    Route = new Route("Admin/Search/BlogSearch/{blogId}",
+                    Route = new MvcRoute("Admin/Search/BlogSearch/{blogId}",
                         new RouteValueDictionary {
                             {"area", "Orchard.Search"},
                             {"controller", "BlogSearch"},
@@ -52,8 +50,7 @@ namespace Orchard.Search
                         null,
                         new RouteValueDictionary {
                             {"area", "Orchard.Search"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 }
             };
 

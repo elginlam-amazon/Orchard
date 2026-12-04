@@ -1,5 +1,5 @@
 using System;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace Orchard.Utility.Extensions
 {
@@ -10,30 +10,9 @@ namespace Orchard.Utility.Extensions
         /// </summary>
         /// <example>http://localhost:3030</example>
         /// <remarks>Prevents port number issues by using the client requested host</remarks>
-        public static string ToRootUrlString(this HttpRequestBase request)
-        {
-            return string.Format("{0}://{1}", request.Url.Scheme, request.Headers["Host"]);
-        }
-
-        /// <summary>
-        /// Returns the root part of a request.
-        /// </summary>
-        /// <example>http://localhost:3030</example>
-        /// <remarks>Prevents port number issues by using the client requested host</remarks>
         public static string ToRootUrlString(this HttpRequest request)
         {
-            return string.Format("{0}://{1}", request.Url.Scheme, request.Headers["Host"]);
-        }
-
-        /// <summary>
-        /// Returns the application root part of a request.
-        /// </summary>
-        /// <example>http://localhost:3030/OrchardLocal</example>
-        /// <remarks>Prevents port number issues by using the client requested host</remarks>
-        public static string ToApplicationRootUrlString(this HttpRequestBase request)
-        {
-            string url = string.Format("{0}://{1}{2}", request.Url.Scheme, request.Headers["Host"], request.ApplicationPath == "/" ? string.Empty : request.ApplicationPath);
-            return url;
+            return string.Format("{0}://{1}", request.Scheme, request.Host.Value);
         }
 
         /// <summary>
@@ -43,18 +22,8 @@ namespace Orchard.Utility.Extensions
         /// <remarks>Prevents port number issues by using the client requested host</remarks>
         public static string ToApplicationRootUrlString(this HttpRequest request)
         {
-            string url = string.Format("{0}://{1}{2}", request.Url.Scheme, request.Headers["Host"], request.ApplicationPath == "/" ? string.Empty : request.ApplicationPath);
+            string url = string.Format("{0}://{1}{2}", request.Scheme, request.Host.Value, request.PathBase.Value);
             return url;
-        }
-
-        /// <summary>
-        /// Returns the client requested url.
-        /// </summary>
-        /// <example>http://localhost:3030/OrchardLocal/Admin/Blogs</example>
-        /// <remarks>Prevents port number issues by using the client requested host</remarks>
-        public static string ToUrlString(this HttpRequestBase request)
-        {
-            return string.Format("{0}://{1}{2}", request.Url.Scheme, request.Headers["Host"], request.RawUrl);
         }
 
         /// <summary>
@@ -64,9 +33,8 @@ namespace Orchard.Utility.Extensions
         /// <remarks>Prevents port number issues by using the client requested host</remarks>
         public static string ToUrlString(this HttpRequest request)
         {
-            return string.Format("{0}://{1}{2}", request.Url.Scheme, request.Headers["Host"], request.RawUrl);
+            return string.Format("{0}://{1}{2}", request.Scheme, request.Host.Value, request.GetRawUrl());
         }
-
 
         /// <summary>
         /// Returns wether the specified url is local to the host or not
@@ -74,7 +42,7 @@ namespace Orchard.Utility.Extensions
         /// <param name="request"></param>
         /// <param name="url"></param>
         /// <returns></returns>
-        public static bool IsLocalUrl(this HttpRequestBase request, string url)
+        public static bool IsLocalUrl(this HttpRequest request, string url)
         {
 
             if (string.IsNullOrWhiteSpace(url))
@@ -111,13 +79,13 @@ namespace Orchard.Utility.Extensions
                     return false;
                 }
 
-                if (uri.Authority.Equals(request.Headers["Host"], StringComparison.OrdinalIgnoreCase))
+                if (uri.Authority.Equals(request.Host.Value, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
 
                 // finally, check the base url from the settings
-                var workContext = request.RequestContext.GetWorkContext();
+                var workContext = request.HttpContext.GetWorkContext();
                 if (workContext != null)
                 {
                     var baseUrl = workContext.CurrentSite.BaseUrl;

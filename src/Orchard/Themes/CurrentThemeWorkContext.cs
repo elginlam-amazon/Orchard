@@ -20,7 +20,7 @@ namespace Orchard.Themes
             {
                 var context = _httpContextAccessor.Current();
                 var currentTheme = context != null && context.Request != null
-                    ? _themeManager.GetRequestTheme(context.Request.RequestContext)
+                    ? _themeManager.GetRequestTheme(context.ToActionContext())
                     : null;
 
                 return ctx => (T)(object)currentTheme;

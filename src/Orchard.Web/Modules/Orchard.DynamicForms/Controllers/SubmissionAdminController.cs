@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.DynamicForms.Helpers;
 using Orchard.DynamicForms.Services;
 using Orchard.DynamicForms.ViewModels;
@@ -46,7 +46,7 @@ namespace Orchard.DynamicForms.Controllers
             var submission = _formService.GetSubmission(id);
 
             if (submission == null)
-                return HttpNotFound();
+                return NotFound();
 
             var viewModel = new SubmissionViewModel
             {
@@ -61,11 +61,11 @@ namespace Orchard.DynamicForms.Controllers
             var submission = _formService.GetSubmission(id);
 
             if (submission == null)
-                return HttpNotFound();
+                return NotFound();
 
             _formService.DeleteSubmission(submission);
             _services.Notifier.Success(T("That submission has been deleted."));
-            return Redirect(Request.UrlReferrer.ToString());
+            return Redirect(Request.GetUrlReferrer().ToString());
         }
 
         [FormValueRequired("submit.BulkEdit")]
@@ -83,7 +83,7 @@ namespace Orchard.DynamicForms.Controllers
                 _services.Notifier.Success(T("{0} submissions have been deleted.", numDeletedSubmissions));
             }
 
-            return Redirect(Request.UrlReferrer.ToString());
+            return Redirect(Request.GetUrlReferrer().ToString());
         }
 
         public ActionResult Export(string id) =>

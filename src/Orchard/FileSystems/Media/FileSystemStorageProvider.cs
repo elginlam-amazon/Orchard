@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
+using Orchard.Environment;
 using Orchard.Environment.Configuration;
 using Orchard.Exceptions;
 using Orchard.Localization;
@@ -25,17 +25,17 @@ namespace Orchard.FileSystems.Media
 
         public FileSystemStorageProvider(ShellSettings settings)
         {
-            var mediaPath = HostingEnvironment.IsHosted
-                                ? HostingEnvironment.MapPath("~/Media/") ?? ""
+            var mediaPath = OrchardHostingEnvironment.IsHosted
+                                ? OrchardHostingEnvironment.MapPath("~/Media/") ?? ""
                                 : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Media");
 
             _storagePath = Path.Combine(mediaPath, settings.Name);
             _virtualPath = "~/Media/" + settings.Name + "/";
 
             var appPath = "";
-            if (HostingEnvironment.IsHosted)
+            if (OrchardHostingEnvironment.IsHosted)
             {
-                appPath = HostingEnvironment.ApplicationVirtualPath;
+                appPath = OrchardHostingEnvironment.ApplicationVirtualPath;
             }
             if (!appPath.EndsWith("/"))
                 appPath += '/';
@@ -356,7 +356,7 @@ namespace Orchard.FileSystems.Media
             var filenameWithExtension = Path.GetFileName(path) ?? "";
             var urlpath = GetPublicUrl(path);
             var fileLocation = urlpath.Substring(0, urlpath.Length - filenameWithExtension.Length);
-            var hashpath = fileLocation.GetHashCode().ToString("x").ToLowerInvariant();
+            var hashpath = fileLocation.GetStableHashCode().ToString("x").ToLowerInvariant();
 
             return directoryInfo
                 .GetFiles(filenameWithExtension, SearchOption.AllDirectories)
@@ -439,7 +439,7 @@ namespace Orchard.FileSystems.Media
                 var fileName = Path.GetFileNameWithoutExtension(fileInfo.Name);
                 var extension = fileInfo.Extension;
                 // try to generate a shorter path for the file
-                var nameHash = fileName.GetHashCode().ToString("x");
+                var nameHash = fileName.GetStableHashCode().ToString("x");
                 // Hopefully this new path is short enough now
                 path = Combine(Path.GetDirectoryName(path), nameHash + extension);
                 fileInfo = new FileInfo(MapStorage(path));

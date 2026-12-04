@@ -4,9 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using System.Web.Helpers;
-using System.Web.WebPages;
 using Microsoft.IdentityModel.Clients.ActiveDirectory;
 using Microsoft.Owin.Security.DataProtection;
 using Microsoft.Owin.Security.OpenIdConnect;
@@ -89,7 +88,7 @@ namespace Orchard.OpenId.OwinMiddlewares
                         var credential = new ClientCredential(_azureClientId, azureAppKey);
                         _inMemoryCache.UserObjectId = context.AuthenticationTicket.Identity.FindFirst(Constants.AzureActiveDirectory.ObjectIdentifierKey).Value;
                         var authContext = new AuthenticationContext(authority, _inMemoryCache);
-                        var result = authContext.AcquireTokenByAuthorizationCodeAsync(code, new Uri(HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Path)), credential, _azureGraphApiUri).Result;
+                        var result = authContext.AcquireTokenByAuthorizationCodeAsync(code, new Uri(HttpContext.Current.Request.GetUri().GetLeftPart(UriPartial.Path)), credential, _azureGraphApiUri).Result;
 
                         return Task.FromResult(0);
                     },

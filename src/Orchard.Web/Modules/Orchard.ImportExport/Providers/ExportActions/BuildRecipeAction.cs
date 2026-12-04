@@ -60,7 +60,7 @@ namespace Orchard.ImportExport.Providers.ExportActions
                 {
                     if (viewModel.UploadConfigurationFile)
                     {
-                        var configurationFile = _orchardServices.WorkContext.HttpContext.Request.Files["ConfigurationFile"];
+                        var configurationFile = _orchardServices.WorkContext.HttpContext.Request.Form.Files["ConfigurationFile"];
 
                         if (configurationFile.ContentLength == 0)
                             updater.AddModelError("ConfigurationFile", T("No configuration file was specified."));

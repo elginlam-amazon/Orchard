@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using NuGet;
 using Orchard.Environment.Extensions;
 using Orchard.Environment.Extensions.Models;
 using Orchard.Environment.Features;

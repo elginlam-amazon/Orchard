@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using System.Xml.Linq;
 using Orchard.ContentManagement;
 using Orchard.DisplayManagement;

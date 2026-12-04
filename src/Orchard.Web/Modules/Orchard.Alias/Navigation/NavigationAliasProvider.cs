@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using Orchard.ContentManagement;
 using Orchard.Environment.Extensions;
 using Orchard.Localization;
@@ -34,8 +34,8 @@ namespace Orchard.Alias.Navigation
                 if (item.Content != null && item.Content.ContentItem.ContentType == "AliasBreadcrumbMenuItem")
                 {
                     var request = _hca.Current().Request;
-                    var path = request.Path;
-                    var appPath = request.ApplicationPath ?? "/";
+                    var path = request.GetFullPath();
+                    var appPath = request.GetApplicationPath() ?? "/";
                     var requestUrl = (path.StartsWith(appPath) ? path.Substring(appPath.Length) : path).TrimStart('/');
                     var endsWithSlash = requestUrl.EndsWith("/");
 
@@ -49,7 +49,7 @@ namespace Orchard.Alias.Navigation
                     RouteValueDictionary contentRoute;
                     if (menuLevel == urlLevel)
                     {
-                        contentRoute = request.RequestContext.RouteData.Values;
+                        contentRoute = request.HttpContext.GetRouteData().Values;
                     }
                     else
                     {

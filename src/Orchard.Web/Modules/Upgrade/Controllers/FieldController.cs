@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard;
 using Orchard.ContentManagement;
 using Orchard.ContentManagement.MetaData;
@@ -61,11 +61,11 @@ namespace Upgrade.Controllers
         public ActionResult IndexPOST()
         {
             if (!_orchardServices.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not allowed to migrate fields.")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var viewModel = new MigrateViewModel { ContentTypes = new List<ContentTypeEntry>() };
 
-            if (TryUpdateModel(viewModel))
+            if (this.TryUpdateModel(viewModel))
             {
                 var contentTypesToMigrate = viewModel.ContentTypes.Where(c => c.IsChecked).Select(c => c.ContentTypeName);
 

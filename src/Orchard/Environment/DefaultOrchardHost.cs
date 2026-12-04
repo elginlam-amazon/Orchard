@@ -1,4 +1,5 @@
 using System;
+using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -17,6 +18,7 @@ using Orchard.Mvc.Extensions;
 using Orchard.Utility;
 using Orchard.Utility.Extensions;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.Environment
 {
     // All the event handlers that DefaultOrchardHost implements have to be declared in OrchardStarter.
@@ -487,8 +489,8 @@ namespace Orchard.Environment
             {
                 var response = httpContext.Response;
                 response.StatusCode = 503;
-                response.StatusDescription = "This tenant is currently initializing. Please try again later.";
-                response.Write("This tenant is currently initializing. Please try again later.");
+                response.HttpContext.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpResponseFeature>().ReasonPhrase = "This tenant is currently initializing. Please try again later.";
+                response.WriteAsync("This tenant is currently initializing. Please try again later.").GetAwaiter().GetResult();
             }
         }
 

@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System.Xml.Linq;
 using Orchard.ContentManagement;
 using Orchard.Core.Feeds;
@@ -11,6 +11,7 @@ using Orchard.Projections.Models;
 using Orchard.Projections.Services;
 using Orchard.Services;
 
+using Orchard.Mvc;
 namespace Orchard.Projections.StandardQueries
 {
     public class QueryFeedQuery : IFeedQueryProvider, IFeedQuery
@@ -41,7 +42,7 @@ namespace Orchard.Projections.StandardQueries
         public void Execute(FeedContext context)
         {
             var projectionId = context.ValueProvider.GetValue("projection");
-            if (projectionId == null || string.IsNullOrEmpty(projectionId.AttemptedValue))
+            if (projectionId == null || string.IsNullOrEmpty(projectionId.AttemptedValue()))
                 return;
 
             var limitValue = context.ValueProvider.GetValue("limit");
@@ -69,7 +70,7 @@ namespace Orchard.Projections.StandardQueries
 
                 context.Response.Contextualize(requestContext =>
                 {
-                    var urlHelper = new UrlHelper(requestContext);
+                    var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                     var uriBuilder = new UriBuilder(urlHelper.MakeAbsolute("/")) { Path = urlHelper.RouteUrl(inspector.Link) };
                     link.Add(uriBuilder.Uri.OriginalString);
                 });
@@ -80,7 +81,7 @@ namespace Orchard.Projections.StandardQueries
                 context.Builder.AddProperty(context, null, "description", inspector.Description);
                 context.Response.Contextualize(requestContext =>
                 {
-                    var urlHelper = new UrlHelper(requestContext);
+                    var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                     context.Builder.AddProperty(context, null, "link", urlHelper.RouteUrl(inspector.Link));
                 });
             }

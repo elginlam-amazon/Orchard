@@ -1,5 +1,6 @@
+using Microsoft.AspNetCore.Mvc;
 using System.Linq;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using Orchard.DisplayManagement;
 using Orchard.DisplayManagement.Implementation;
 using Orchard.Environment.Extensions;
@@ -28,7 +29,7 @@ namespace Orchard.Localization.Services
         private bool IsActivable()
         {
             // activate on admin screen only
-            if (AdminFilter.IsApplied(new RequestContext(_workContext.HttpContext, new RouteData())))
+            if (AdminFilter.IsApplied(new ActionContext(_workContext.HttpContext, new RouteData())))
                 return true;
 
             return false;

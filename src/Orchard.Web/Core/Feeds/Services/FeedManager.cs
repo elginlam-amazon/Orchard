@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using System.Text;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Routing;
 
+using Orchard.Mvc;
 namespace Orchard.Core.Feeds.Services
 {
     public class FeedManager : IFeedManager
@@ -39,9 +43,9 @@ namespace Orchard.Core.Feeds.Services
             _links.Add(new Link { Title = title, Url = url });
         }
 
-        public MvcHtmlString GetRegisteredLinks(HtmlHelper html)
+        public IHtmlContent GetRegisteredLinks(IHtmlHelper html)
         {
-            var urlHelper = new UrlHelper(html.ViewContext.RequestContext, html.RouteCollection);
+            var urlHelper = ViewContextFactory.CreateUrlHelper(html.ViewContext);
 
             var sb = new StringBuilder();
             foreach (var link in _links)
@@ -61,7 +65,7 @@ namespace Orchard.Core.Feeds.Services
                     .AppendLine(@""" />");
             }
 
-            return MvcHtmlString.Create(sb.ToString());
+            return new HtmlString(sb.ToString());
         }
 
         //public ActionResult Execute(string format, IValueProvider values) {

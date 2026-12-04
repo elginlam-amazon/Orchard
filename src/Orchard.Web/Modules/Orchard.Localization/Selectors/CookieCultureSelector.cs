@@ -1,4 +1,4 @@
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment.Configuration;
 using Orchard.Environment.Extensions;
 using Orchard.Localization.Providers;
@@ -7,6 +7,7 @@ using Orchard.Mvc;
 using Orchard.Services;
 using Orchard.UI.Admin;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.Localization.Selectors
 {
     [OrchardFeature("Orchard.Localization.CultureSelector")]
@@ -41,7 +42,7 @@ namespace Orchard.Localization.Selectors
             var cookie = new HttpCookie(cookieName, culture)
             {
                 Expires = _clock.UtcNow.AddYears(DefaultExpireTimeYear),
-                Domain = httpContext.Request.IsLocal ? null : httpContext.Request.Url.Host
+                Domain = httpContext.Request.IsLocal() ? null : httpContext.Request.GetUri().Host
             };
 
             if (!string.IsNullOrEmpty(_shellSettings.RequestUrlPrefix))
@@ -54,7 +55,7 @@ namespace Orchard.Localization.Selectors
             httpContext.Response.Cookies.Add(cookie);
         }
 
-        public CultureSelectorResult GetCulture(HttpContextBase context)
+        public CultureSelectorResult GetCulture(HttpContext context)
         {
             if (context == null) return null;
 
@@ -68,9 +69,9 @@ namespace Orchard.Localization.Selectors
             return null;
         }
 
-        private string GetCookiePath(HttpContextBase httpContext)
+        private string GetCookiePath(HttpContext httpContext)
         {
-            var cookiePath = httpContext.Request.ApplicationPath;
+            var cookiePath = httpContext.Request.GetApplicationPath();
             if (cookiePath != null && cookiePath.Length > 1)
             {
                 cookiePath += '/';

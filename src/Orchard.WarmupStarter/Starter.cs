@@ -1,15 +1,16 @@
 using System;
 using System.Threading;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace Orchard.WarmupStarter
 {
     public class Starter<T> where T : class
     {
-        private readonly Func<HttpApplication, T> _initialization;
-        private readonly Action<HttpApplication, T> _beginRequest;
-        private readonly Action<HttpApplication, T> _endRequest;
+        private readonly Func<IServiceProvider, T> _initialization;
+        private readonly Action<HttpContext, T> _beginRequest;
+        private readonly Action<HttpContext, T> _endRequest;
         private readonly object _synLock = new object();
+        private IServiceProvider _services;
         /// <summary>
         /// The result of the initialization queued work item.
         /// Set only when initialization has completed without errors.
@@ -28,19 +29,25 @@ namespace Orchard.WarmupStarter
         /// </summary>
         private volatile Exception _previousError;
 
-        public Starter(Func<HttpApplication, T> initialization, Action<HttpApplication, T> beginRequest, Action<HttpApplication, T> endRequest)
+        public Starter(Func<IServiceProvider, T> initialization, Action<HttpContext, T> beginRequest, Action<HttpContext, T> endRequest)
         {
             _initialization = initialization;
             _beginRequest = beginRequest;
             _endRequest = endRequest;
         }
 
-        public void OnApplicationStart(HttpApplication application)
+        /// <summary>
+        /// The result of the initialization, or null while the initialization is running.
+        /// </summary>
+        public T InitializationResult => _initializationResult;
+
+        public void OnApplicationStart(IServiceProvider services)
         {
-            LaunchStartupThread(application);
+            _services = services;
+            LaunchStartupThread(services);
         }
 
-        public void OnBeginRequest(HttpApplication application)
+        public void OnBeginRequest(HttpContext context)
         {
             // Initialization resulted in an error
             if (_error != null)
@@ -63,7 +70,7 @@ namespace Orchard.WarmupStarter
 
                 if (restartInitialization)
                 {
-                    LaunchStartupThread(application);
+                    LaunchStartupThread(_services);
                 }
             }
 
@@ -76,33 +83,33 @@ namespace Orchard.WarmupStarter
             // Only notify if the initialization has successfully completed
             if (_initializationResult != null)
             {
-                _beginRequest(application, _initializationResult);
+                _beginRequest(context, _initializationResult);
             }
         }
 
-        public void OnEndRequest(HttpApplication application)
+        public void OnEndRequest(HttpContext context)
         {
             // Only notify if the initialization has successfully completed
             if (_initializationResult != null)
             {
-                _endRequest(application, _initializationResult);
+                _endRequest(context, _initializationResult);
             }
         }
 
         /// <summary>
         /// Run the initialization delegate asynchronously in a queued work item
         /// </summary>
-        public void LaunchStartupThread(HttpApplication application)
+        public void LaunchStartupThread(IServiceProvider services)
         {
             // Make sure incoming requests are queued
-            WarmupHttpModule.SignalWarmupStart();
+            WarmupMiddleware.SignalWarmupStart();
 
             ThreadPool.QueueUserWorkItem(
                 state =>
                 {
                     try
                     {
-                        var result = _initialization(application);
+                        var result = _initialization(services);
                         _initializationResult = result;
                     }
                     catch (Exception ex)
@@ -116,7 +123,7 @@ namespace Orchard.WarmupStarter
                     finally
                     {
                         // Execute pending requests as the initialization is over
-                        WarmupHttpModule.SignalWarmupDone();
+                        WarmupMiddleware.SignalWarmupDone();
                     }
                 });
         }

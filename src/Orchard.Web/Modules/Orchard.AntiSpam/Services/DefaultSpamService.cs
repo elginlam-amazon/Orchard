@@ -151,9 +151,9 @@ namespace Orchard.AntiSpam.Services
 
             if (workContext.HttpContext != null)
             {
-                context.UserIp = workContext.HttpContext.Request.ServerVariables["REMOTE_ADDR"];
-                context.UserAgent = workContext.HttpContext.Request.UserAgent;
-                context.Referrer = Convert.ToString(workContext.HttpContext.Request.UrlReferrer);
+                context.UserIp = workContext.HttpContext.Request.GetServerVariable("REMOTE_ADDR");
+                context.UserAgent = workContext.HttpContext.Request.GetUserAgent();
+                context.Referrer = Convert.ToString(workContext.HttpContext.Request.GetUrlReferrer());
             }
 
             return context;

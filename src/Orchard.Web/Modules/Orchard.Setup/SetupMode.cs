@@ -1,5 +1,6 @@
+using Microsoft.AspNetCore.Mvc;
 using System;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using Autofac;
 using Orchard.Caching;
 using Orchard.Commands;
@@ -131,7 +132,7 @@ namespace Orchard.Setup
                 Location = "~/Themes",
             };
 
-            public ExtensionDescriptor GetRequestTheme(RequestContext requestContext) { return _theme; }
+            public ExtensionDescriptor GetRequestTheme(ActionContext requestContext) { return _theme; }
         }
 
         class SafeModeSiteWorkContextProvider : IWorkContextStateProvider

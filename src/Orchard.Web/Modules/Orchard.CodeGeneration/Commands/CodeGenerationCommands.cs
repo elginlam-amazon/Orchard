@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
+using Orchard.Environment;
 using Orchard.CodeGeneration.Services;
 using Orchard.Commands;
 using Orchard.Data.Migration.Generator;
@@ -33,9 +33,9 @@ namespace Orchard.CodeGeneration.Commands
         };
 
         private const string ModuleName = "CodeGeneration";
-        private static readonly string _codeGenTemplatePath = HostingEnvironment.MapPath("~/Modules/Orchard." + ModuleName + "/CodeGenerationTemplates/");
-        private static readonly string _orchardWebProj = HostingEnvironment.MapPath("~/Orchard.Web.csproj");
-        private static readonly string _orchardThemesProj = HostingEnvironment.MapPath("~/Themes/Themes.csproj");
+        private static readonly string _codeGenTemplatePath = OrchardHostingEnvironment.MapPath("~/Modules/Orchard." + ModuleName + "/CodeGenerationTemplates/");
+        private static readonly string _orchardWebProj = OrchardHostingEnvironment.MapPath("~/Orchard.Web.csproj");
+        private static readonly string _orchardThemesProj = OrchardHostingEnvironment.MapPath("~/Themes/Themes.csproj");
 
         public CodeGenerationCommands(
             IExtensionManager extensionManager,
@@ -71,10 +71,10 @@ namespace Orchard.CodeGeneration.Commands
                 return;
             }
 
-            string dataMigrationFolderPath = HostingEnvironment.MapPath("~/Modules/" + extensionDescriptor.Id + "/");
+            string dataMigrationFolderPath = OrchardHostingEnvironment.MapPath("~/Modules/" + extensionDescriptor.Id + "/");
             string dataMigrationFilePath = dataMigrationFolderPath + "Migrations.cs";
-            string templatesPath = HostingEnvironment.MapPath("~/Modules/Orchard." + ModuleName + "/CodeGenerationTemplates/");
-            string moduleCsProjPath = HostingEnvironment.MapPath(string.Format("~/Modules/{0}/{0}.csproj", extensionDescriptor.Id));
+            string templatesPath = OrchardHostingEnvironment.MapPath("~/Modules/Orchard." + ModuleName + "/CodeGenerationTemplates/");
+            string moduleCsProjPath = OrchardHostingEnvironment.MapPath(string.Format("~/Modules/{0}/{0}.csproj", extensionDescriptor.Id));
 
             if (!Directory.Exists(dataMigrationFolderPath))
             {
@@ -150,7 +150,7 @@ namespace Orchard.CodeGeneration.Commands
 
             Context.Output.WriteLine(T("Creating module tests project {0}", projectName));
 
-            var testsPath = HostingEnvironment.MapPath("~/Modules/" + moduleName + "/" + projectName + "/");
+            var testsPath = OrchardHostingEnvironment.MapPath("~/Modules/" + moduleName + "/" + projectName + "/");
 
             if (Directory.Exists(testsPath))
             {
@@ -242,10 +242,10 @@ namespace Orchard.CodeGeneration.Commands
                 return;
             }
 
-            string moduleControllersPath = HostingEnvironment.MapPath("~/Modules/" + extensionDescriptor.Id + "/Controllers/");
+            string moduleControllersPath = OrchardHostingEnvironment.MapPath("~/Modules/" + extensionDescriptor.Id + "/Controllers/");
             string controllerPath = moduleControllersPath + controllerName + ".cs";
-            string moduleCsProjPath = HostingEnvironment.MapPath(string.Format("~/Modules/{0}/{0}.csproj", extensionDescriptor.Id));
-            string templatesPath = HostingEnvironment.MapPath("~/Modules/Orchard." + ModuleName + "/CodeGenerationTemplates/");
+            string moduleCsProjPath = OrchardHostingEnvironment.MapPath(string.Format("~/Modules/{0}/{0}.csproj", extensionDescriptor.Id));
+            string templatesPath = OrchardHostingEnvironment.MapPath("~/Modules/Orchard." + ModuleName + "/CodeGenerationTemplates/");
 
             if (!Directory.Exists(moduleControllersPath))
             {
@@ -303,7 +303,7 @@ namespace Orchard.CodeGeneration.Commands
 
         private void CreateFilesFromTemplates(string moduleName, string projectGuid)
         {
-            string modulePath = HostingEnvironment.MapPath("~/Modules/" + moduleName + "/");
+            string modulePath = OrchardHostingEnvironment.MapPath("~/Modules/" + moduleName + "/");
             string propertiesPath = modulePath + "Properties";
             var content = new HashSet<string>();
             var folders = new HashSet<string>();
@@ -398,7 +398,7 @@ $@"<ProjectReference Include=""{frameworkRelativeDepth}\Orchard\Orchard.Framewor
 
         private void CreateThemeFromTemplates(TextWriter output, string themeName, string baseTheme, string projectGuid, bool includeInSolution)
         {
-            var themePath = HostingEnvironment.MapPath("~/Themes/" + themeName + "/");
+            var themePath = OrchardHostingEnvironment.MapPath("~/Themes/" + themeName + "/");
             var createdFiles = new HashSet<string>();
             var createdFolders = new HashSet<string>();
 
@@ -466,7 +466,7 @@ $@"<ProjectReference Include=""{frameworkRelativeDepth}\Orchard\Orchard.Framewor
                 if (projectGuid == null)
                 {
                     // include in solution but dont create a project: just add the references to Orchard.Themes project
-                    var itemGroup = CreateProjectItemGroup(HostingEnvironment.MapPath("~/Themes/"), createdFiles, createdFolders);
+                    var itemGroup = CreateProjectItemGroup(OrchardHostingEnvironment.MapPath("~/Themes/"), createdFiles, createdFolders);
                     AddFilesToOrchardThemesProject(output, itemGroup);
                     TouchSolution(output);
                 }
@@ -595,7 +595,7 @@ $@"<ProjectReference Include=""{frameworkRelativeDepth}\Orchard\Orchard.Framewor
 
         private void TouchSolution(TextWriter output)
         {
-            string rootWebProjectPath = HostingEnvironment.MapPath("~/Orchard.Web.csproj");
+            string rootWebProjectPath = OrchardHostingEnvironment.MapPath("~/Orchard.Web.csproj");
             string solutionPath = Directory.GetParent(rootWebProjectPath).Parent.FullName + "\\Orchard.sln";
             if (!File.Exists(solutionPath))
             {

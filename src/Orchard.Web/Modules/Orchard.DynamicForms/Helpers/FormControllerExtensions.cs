@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.DynamicForms.Elements;
 
 namespace Orchard.DynamicForms.Helpers

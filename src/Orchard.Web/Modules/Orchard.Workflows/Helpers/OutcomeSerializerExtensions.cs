@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Localization;
 using Orchard.Mvc.Html;
 

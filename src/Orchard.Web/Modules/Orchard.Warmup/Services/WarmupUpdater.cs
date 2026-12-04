@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using System.Xml;
 using Orchard.ContentManagement;
 using Orchard.Environment.Configuration;

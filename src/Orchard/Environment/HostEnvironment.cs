@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using System.Web.Hosting;
 
 namespace Orchard.Environment
 {
@@ -9,7 +8,7 @@ namespace Orchard.Environment
     {
         public string MapPath(string virtualPath)
         {
-            return HostingEnvironment.MapPath(virtualPath);
+            return OrchardHostingEnvironment.MapPath(virtualPath);
         }
 
         public bool IsAssemblyLoaded(string name)

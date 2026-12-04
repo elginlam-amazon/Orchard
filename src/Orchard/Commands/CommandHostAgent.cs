@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Autofac;
+using Orchard.Mvc.ModelBinders;
+using Orchard.Mvc.Routes;
 using Orchard.Caching;
 using Orchard.Data;
 using Orchard.Environment;
@@ -282,9 +284,9 @@ namespace Orchard.Commands
 
         static void MvcSingletons(ContainerBuilder builder)
         {
-            builder.Register(ctx => RouteTable.Routes).SingleInstance();
-            builder.Register(ctx => ModelBinders.Binders).SingleInstance();
-            builder.Register(ctx => ViewEngines.Engines).SingleInstance();
+            // The route collection and model binders of the command line host are not shared with a web application.
+            builder.RegisterType<OrchardRouteCollection>().AsSelf().SingleInstance();
+            builder.RegisterInstance(PublishedModelBinders.Instance).AsSelf();
         }
 
         private class CommandHostShellContainerRegistrations : IShellContainerRegistrations

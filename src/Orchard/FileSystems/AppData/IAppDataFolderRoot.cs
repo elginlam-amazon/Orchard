@@ -1,4 +1,4 @@
-using System.Web.Hosting;
+using Orchard.Environment;
 
 namespace Orchard.FileSystems.AppData
 {
@@ -22,6 +22,6 @@ namespace Orchard.FileSystems.AppData
     {
         public string RootPath => "~/App_Data";
 
-        public string RootFolder => HostingEnvironment.MapPath(RootPath);
+        public string RootFolder => OrchardHostingEnvironment.MapPath(RootPath);
     }
 }

@@ -14,7 +14,7 @@ using Orchard.Indexing;
 using Orchard.Localization;
 using Orchard.Logging;
 using Directory = Lucene.Net.Store.Directory;
-using Version = Lucene.Net.Util.Version;
+using Lucene.Net.Util;
 
 namespace Lucene.Services
 {
@@ -27,7 +27,7 @@ namespace Lucene.Services
         private readonly string _basePath;
         private ILuceneAnalyzerProvider _analyzerProvider;
 
-        public static readonly Version LuceneVersion = Version.LUCENE_29;
+        public static readonly LuceneVersion LuceneVersion = LuceneVersion.LUCENE_48;
         public static readonly DateTime DefaultMinDateTime = new DateTime(1980, 1, 1);
         public static readonly int BatchSize = BooleanQuery.MaxClauseCount;
 
@@ -67,6 +67,15 @@ namespace Lucene.Services
             return FSDirectory.Open(directoryInfo);
         }
 
+        private IndexWriter CreateIndexWriter(string indexName, OpenMode openMode)
+        {
+            var configuration = new IndexWriterConfig(LuceneVersion, _analyzerProvider.GetAnalyzer(indexName))
+            {
+                OpenMode = openMode
+            };
+            return new IndexWriter(GetDirectory(indexName), configuration);
+        }
+
         private static Document CreateDocument(LuceneDocumentIndex indexDocument)
         {
             var doc = new Document();
@@ -96,9 +105,9 @@ namespace Lucene.Services
                 return true;
             }
 
-            using (var reader = IndexReader.Open(GetDirectory(indexName), true))
+            using (var reader = DirectoryReader.Open(GetDirectory(indexName)))
             {
-                return reader.NumDocs() == 0;
+                return reader.NumDocs == 0;
             }
         }
 
@@ -109,15 +118,15 @@ namespace Lucene.Services
                 return 0;
             }
 
-            using (var reader = IndexReader.Open(GetDirectory(indexName), true))
+            using (var reader = DirectoryReader.Open(GetDirectory(indexName)))
             {
-                return reader.NumDocs();
+                return reader.NumDocs;
             }
         }
 
         public void CreateIndex(string indexName)
         {
-            using (new IndexWriter(GetDirectory(indexName), _analyzerProvider.GetAnalyzer(indexName), true, IndexWriter.MaxFieldLength.UNLIMITED))
+            using (CreateIndexWriter(indexName, OpenMode.CREATE))
             {
             }
         }
@@ -150,7 +159,7 @@ namespace Lucene.Services
             // Remove any previous document for these content items
             Delete(indexName, indexDocuments.Select(i => i.ContentItemId));
 
-            using (var writer = new IndexWriter(GetDirectory(indexName), _analyzerProvider.GetAnalyzer(indexName), false, IndexWriter.MaxFieldLength.UNLIMITED))
+            using (var writer = CreateIndexWriter(indexName, OpenMode.CREATE_OR_APPEND))
             {
                 foreach (var indexDocument in indexDocuments)
                 {
@@ -176,7 +185,7 @@ namespace Lucene.Services
                 return;
             }
 
-            using (var writer = new IndexWriter(GetDirectory(indexName), _analyzerProvider.GetAnalyzer(indexName), false, IndexWriter.MaxFieldLength.UNLIMITED))
+            using (var writer = CreateIndexWriter(indexName, OpenMode.CREATE_OR_APPEND))
             {
                 // Process documents by batch as there is a max number of terms a query can contain (1024 by default).
                 var pageCount = (documentIds.Count() / BatchSize) + 1;
@@ -222,9 +231,9 @@ namespace Lucene.Services
                 return Enumerable.Empty<string>();
             }
 
-            using (var reader = IndexReader.Open(GetDirectory(indexName), true))
+            using (var reader = DirectoryReader.Open(GetDirectory(indexName)))
             {
-                return reader.GetFieldNames(IndexReader.FieldOption.ALL).ToList();
+                return MultiFields.GetMergedFieldInfos(reader).Select(fieldInfo => fieldInfo.Name).ToList();
             }
         }
     }

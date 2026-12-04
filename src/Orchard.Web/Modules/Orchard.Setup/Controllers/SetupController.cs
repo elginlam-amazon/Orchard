@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment;
 using Orchard.Environment.Configuration;
 using Orchard.Localization;
@@ -13,7 +15,7 @@ using Orchard.UI.Notify;
 
 namespace Orchard.Setup.Controllers
 {
-    [ValidateInput(false), Themed]
+    [Themed]
     public class SetupController : Controller
     {
         private readonly IViewsBackgroundCompilation _viewsBackgroundCompilation;

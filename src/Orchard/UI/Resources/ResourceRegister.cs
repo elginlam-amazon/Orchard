@@ -1,7 +1,6 @@
 using System;
-using System.Web.Mvc;
-using System.Web.UI;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Orchard.Mvc;
 
 namespace Orchard.UI.Resources
 {
@@ -11,18 +10,11 @@ namespace Orchard.UI.Resources
 
         public ResourceRegister(IViewDataContainer container, IResourceManager resourceManager, string resourceType)
         {
-            var templateControl = container as TemplateControl;
-            if (templateControl != null)
+            var razorPage = container as IRazorPage;
+            if (razorPage != null && !string.IsNullOrEmpty(razorPage.Path))
             {
-                _viewVirtualPath = templateControl.AppRelativeVirtualPath;
-            }
-            else
-            {
-                var webPage = container as WebPageBase;
-                if (webPage != null)
-                {
-                    _viewVirtualPath = webPage.VirtualPath;
-                }
+                // Razor page paths are relative to the application root ("/Modules/..."), Orchard uses "~/Modules/...".
+                _viewVirtualPath = razorPage.Path.StartsWith("~") ? razorPage.Path : "~" + razorPage.Path;
             }
             ResourceManager = resourceManager;
             ResourceType = resourceType;

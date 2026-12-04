@@ -5,14 +5,16 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Web;
-using System.Web.Hosting;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Orchard.Environment;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Autofac.Features.Metadata;
 using Orchard.Environment.Extensions.Models;
 using Orchard.Mvc;
 using Orchard.Settings;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.UI.Resources
 {
     public class ResourceManager : IResourceManager, IUnitOfWorkDependency
@@ -72,7 +74,7 @@ namespace Orchard.UI.Resources
         {
             if (!string.IsNullOrEmpty(resourcePath) && (VirtualPathUtility.IsAppRelative(resourcePath) || VirtualPathUtility.IsAbsolute(resourcePath)) && !Uri.IsWellFormedUriString(resourcePath, UriKind.Absolute) && !resourcePath.StartsWith("//"))
             {
-                return HostingEnvironment.MapPath(resourcePath.Split(new[] { '?' })[0]);
+                return OrchardHostingEnvironment.MapPath(resourcePath.Split(new[] { '?' })[0]);
             }
             return null;
         }
@@ -449,7 +451,7 @@ namespace Orchard.UI.Resources
                     debugMode = false;
                     break;
                 default:
-                    debugMode = _hcaLazy.Value.Current()?.IsDebuggingEnabled ?? false;
+                    debugMode = _hcaLazy.Value.Current()?.IsDebuggingEnabled() ?? false;
                     break;
             }
 

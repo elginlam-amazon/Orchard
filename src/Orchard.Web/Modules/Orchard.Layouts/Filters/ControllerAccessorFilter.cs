@@ -1,4 +1,6 @@
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Http;
 using Orchard.Mvc.Filters;
 
 namespace Orchard.Layouts.Filters

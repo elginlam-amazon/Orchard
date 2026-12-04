@@ -46,9 +46,9 @@ namespace Orchard.Users.Forms
         {
             if (context.FormName != "CreateUser") return;
 
-            var userName = context.ValueProvider.GetValue("UserName").AttemptedValue;
-            var email = context.ValueProvider.GetValue("Email").AttemptedValue;
-            var password = context.ValueProvider.GetValue("Password").AttemptedValue;
+            var userName = context.ValueProvider.GetValue("UserName").AttemptedValue();
+            var email = context.ValueProvider.GetValue("Email").AttemptedValue();
+            var password = context.ValueProvider.GetValue("Password").AttemptedValue();
 
             if (string.IsNullOrWhiteSpace(userName))
             {

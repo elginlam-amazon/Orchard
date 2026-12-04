@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
-using System.Web.SessionState;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Environment.ShellBuilders.Models;
 
 namespace Orchard.Mvc.Routes
@@ -46,7 +44,7 @@ namespace Orchard.Mvc.Routes
                         {
                             Priority = -10,
                             SessionState = defaultSessionState,
-                            Route = new Route(
+                            Route = new MvcRoute(
                                 "Admin/" + displayPath + "/{action}/{id}",
                                 new RouteValueDictionary {
                                     {"area", areaName},
@@ -57,15 +55,14 @@ namespace Orchard.Mvc.Routes
                                 new RouteValueDictionary(),
                                 new RouteValueDictionary {
                                     {"area", areaName}
-                                },
-                                new MvcRouteHandler())
+                                })
                         });
 
                         routes.Add(new RouteDescriptor
                         {
                             Priority = -10,
                             SessionState = defaultSessionState,
-                            Route = new Route(
+                            Route = new MvcRoute(
                                 displayPath + "/{controller}/{action}/{id}",
                                 new RouteValueDictionary {
                                     {"area", areaName},
@@ -76,8 +73,7 @@ namespace Orchard.Mvc.Routes
                                 new RouteValueDictionary(),
                                 new RouteValueDictionary {
                                     {"area", areaName}
-                                },
-                                new MvcRouteHandler())
+                                })
                         });
                     }
                 }

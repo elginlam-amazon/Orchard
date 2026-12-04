@@ -1,5 +1,6 @@
 using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Orchard.Autoroute.Models;
 using Orchard.CulturePicker.Services;
 using Orchard.Environment.Extensions;

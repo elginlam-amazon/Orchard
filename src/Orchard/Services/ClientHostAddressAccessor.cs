@@ -44,7 +44,7 @@ namespace Orchard.Services
                     return customAddresses.First();
             }
 
-            return request.UserHostAddress;
+            return request.GetUserHostAddress();
         }
 
         private static IEnumerable<string> ParseAddresses(string value)

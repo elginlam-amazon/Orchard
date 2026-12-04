@@ -2,13 +2,20 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Http;
 using Orchard.Caching;
 using Orchard.ContentManagement;
 using Orchard.SecureSocketsLayer.Models;
 using Orchard.UI.Admin;
 
+using Orchard.Mvc;
 namespace Orchard.SecureSocketsLayer.Services
 {
     public class SecureSocketsLayerService : ISecureSocketsLayerService
@@ -33,7 +40,7 @@ namespace Orchard.SecureSocketsLayer.Services
             return ShouldBeSecure(requestContext, null);
         }
 
-        public bool ShouldBeSecure(RequestContext requestContext)
+        public bool ShouldBeSecure(ActionContext requestContext)
         {
             return ShouldBeSecure(requestContext, null);
         }
@@ -41,13 +48,13 @@ namespace Orchard.SecureSocketsLayer.Services
         public bool ShouldBeSecure(ActionExecutingContext actionContext)
         {
             var requestContext = GetRequestContext(
-                actionContext.ActionDescriptor.ActionName,
-                actionContext.ActionDescriptor.ControllerDescriptor.ControllerName,
-                actionContext.RequestContext.RouteData.Values);
+                actionContext.ActionDescriptor.GetActionName(),
+                actionContext.ActionDescriptor.GetControllerName(),
+                actionContext.RouteData.Values);
             return ShouldBeSecure(requestContext, actionContext);
         }
 
-        private bool ShouldBeSecure(RequestContext requestContext, ActionExecutingContext actionContext)
+        private bool ShouldBeSecure(ActionContext requestContext, ActionExecutingContext actionContext)
         {
             var controllerName = (string)requestContext.RouteData.Values["controller"];
             if (controllerName == null) return false;
@@ -65,29 +72,16 @@ namespace Orchard.SecureSocketsLayer.Services
                 return true;
             }
 
-            var controller = (actionContext != null
-                ? actionContext.Controller
-                : ControllerBuilder.Current.GetControllerFactory()
-                    .CreateController(requestContext, controllerName)) as ControllerBase;
-            if (controller != null)
+            var actionDescriptor = actionContext != null
+                ? actionContext.ActionDescriptor as ControllerActionDescriptor
+                : FindActionDescriptor(requestContext, controllerName, actionName);
+            if (actionDescriptor != null)
             {
-                var controllerType = controller.GetType();
-                if (controllerType.GetCustomAttributes(typeof(RequireHttpsAttribute), false).Any())
+                if (actionDescriptor.ControllerTypeInfo.GetCustomAttributes(typeof(RequireHttpsAttribute), false).Any())
                 {
                     return true;
                 }
-                ActionDescriptor actionDescriptor;
-                if (actionContext != null)
-                {
-                    actionDescriptor = actionContext.ActionDescriptor;
-                }
-                else
-                {
-                    var controllerContext = new ControllerContext(requestContext, controller);
-                    var controllerDescriptor = new ReflectedControllerDescriptor(controllerType);
-                    actionDescriptor = controllerDescriptor.FindAction(controllerContext, actionName);
-                }
-                if (actionDescriptor.GetCustomAttributes(typeof(RequireHttpsAttribute), false).Any())
+                if (actionDescriptor.MethodInfo.GetCustomAttributes(typeof(RequireHttpsAttribute), false).Any())
                 {
                     return true;
                 }
@@ -112,7 +106,7 @@ namespace Orchard.SecureSocketsLayer.Services
 
             if (!settings.CustomEnabled) return false;
 
-            var urlHelper = new UrlHelper(requestContext);
+            var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
             var url = urlHelper.Action(actionName, controllerName, requestContext.RouteData.Values);
 
             if (string.IsNullOrWhiteSpace(url))
@@ -121,7 +115,7 @@ namespace Orchard.SecureSocketsLayer.Services
             }
 
             return IsRequestProtected(
-                url, requestContext.HttpContext.Request.ApplicationPath, settings);
+                url, requestContext.HttpContext.Request.GetApplicationPath(), settings);
         }
 
         public string SecureActionUrl(string actionName, string controllerName)
@@ -137,10 +131,10 @@ namespace Orchard.SecureSocketsLayer.Services
         public string SecureActionUrl(string actionName, string controllerName, RouteValueDictionary routeValues)
         {
             var requestContext = GetRequestContext(actionName, controllerName, routeValues);
-            var url = new UrlHelper(requestContext);
+            var url = ViewContextFactory.CreateUrlHelper(requestContext);
             var actionUrl = url.Action(actionName, controllerName, routeValues);
             if (actionUrl == null) return null;
-            var currentUri = _workContextAccessor.GetContext().HttpContext.Request.Url;
+            var currentUri = _workContextAccessor.GetContext().HttpContext.Request.GetUri();
             return currentUri != null && currentUri.Scheme.Equals(Uri.UriSchemeHttps) ?
                 actionUrl /* action url is relative so will keep current protocol */ :
                 MakeSecure(actionUrl);
@@ -159,16 +153,16 @@ namespace Orchard.SecureSocketsLayer.Services
         public string InsecureActionUrl(string actionName, string controllerName, RouteValueDictionary routeValues)
         {
             var requestContext = GetRequestContext(actionName, controllerName, routeValues);
-            var url = new UrlHelper(requestContext);
+            var url = ViewContextFactory.CreateUrlHelper(requestContext);
             var actionUrl = url.Action(actionName, controllerName, routeValues);
             if (actionUrl == null) return null;
-            var currentUri = _workContextAccessor.GetContext().HttpContext.Request.Url;
+            var currentUri = _workContextAccessor.GetContext().HttpContext.Request.GetUri();
             return currentUri != null && currentUri.Scheme.Equals(Uri.UriSchemeHttp) ?
                 actionUrl /* action url is relative so will keep current protocol */ :
                 MakeInsecure(actionUrl);
         }
 
-        private RequestContext GetRequestContext(
+        private ActionContext GetRequestContext(
             string actionName,
             string controllerName,
             RouteValueDictionary routeValues)
@@ -182,8 +176,30 @@ namespace Orchard.SecureSocketsLayer.Services
             }
             routeData.Values["controller"] = controllerName;
             routeData.Values["action"] = actionName;
-            var requestContext = new RequestContext(httpContext, routeData);
+            var requestContext = new ActionContext(httpContext, routeData, new ActionDescriptor());
             return requestContext;
+        }
+
+        /// <summary>
+        /// Finds the action of a controller of the current area, from the actions known by MVC.
+        /// </summary>
+        private static ControllerActionDescriptor FindActionDescriptor(ActionContext requestContext, string controllerName, string actionName)
+        {
+            var actionDescriptorProvider = requestContext.HttpContext.RequestServices?.GetService<IActionDescriptorCollectionProvider>();
+            if (actionDescriptorProvider == null)
+                return null;
+
+            var areaName = requestContext.RouteData.Values.TryGetValue("area", out var area) ? Convert.ToString(area, CultureInfo.InvariantCulture) : null;
+
+            var candidates = actionDescriptorProvider.ActionDescriptors.Items
+                .OfType<ControllerActionDescriptor>()
+                .Where(descriptor => string.Equals(descriptor.ControllerName, controllerName, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(descriptor.ActionName, actionName, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            return candidates.FirstOrDefault(descriptor => string.IsNullOrEmpty(areaName)
+                    || (descriptor.RouteValues.TryGetValue("area", out var descriptorArea) && string.Equals(descriptorArea, areaName, StringComparison.OrdinalIgnoreCase)))
+                ?? candidates.FirstOrDefault();
         }
 
         private static bool IsRequestProtected(string path, string appPath, SslSettings settings)
