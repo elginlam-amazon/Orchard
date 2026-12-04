@@ -1,6 +1,7 @@
 using System;
 using System.IO;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Orchard.ContentManagement;
 using Orchard.Core.Shapes;
 using Orchard.DisplayManagement;
@@ -65,8 +66,8 @@ namespace Orchard.Layouts.Shapes
                 Output.Write(tagBuilder.StartElement);
                 if (title != null)
                 {
-                    var legendTagBuilder = new TagBuilder("legend") { InnerHtml = title };
-                    Output.WriteLine(legendTagBuilder.ToString());
+                    var legendTagBuilder = new TagBuilder("legend").WithInnerHtml(title);
+                    Output.WriteLine(legendTagBuilder.ToString(TagRenderMode.Normal));
                 }
                 DisplayChildren(form, Display, Output);
                 Output.WriteLine(tagBuilder.EndElement);

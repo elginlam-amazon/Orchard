@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using System.Xml.Linq;
 using Orchard.Logging;
 using Orchard.Security;
@@ -50,11 +51,7 @@ namespace Orchard.Core.XmlRpc.Controllers
         {
             public override void OnResultExecuting(ResultExecutingContext filterContext)
             {
-                filterContext.HttpContext.Response.Cache.SetExpires(DateTime.UtcNow.AddDays(-1));
-                filterContext.HttpContext.Response.Cache.SetValidUntilExpires(false);
-                filterContext.HttpContext.Response.Cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
-                filterContext.HttpContext.Response.Cache.SetCacheability(HttpCacheability.NoCache);
-                filterContext.HttpContext.Response.Cache.SetNoStore();
+                filterContext.HttpContext.Response.DisableCaching();
                 base.OnResultExecuting(filterContext);
             }
         }

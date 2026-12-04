@@ -1,6 +1,6 @@
 using System;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using System.Xml.Linq;
 using Orchard.Core.Feeds;
 using Orchard.Core.Feeds.Models;
@@ -9,6 +9,7 @@ using Orchard.Localization;
 using Orchard.Mvc.Extensions;
 using Orchard.Tags.Services;
 
+using Orchard.Mvc;
 namespace Orchard.Tags.Feeds
 {
     [OrchardFeature("Orchard.Tags.Feeds")]
@@ -81,7 +82,7 @@ namespace Orchard.Tags.Feeds
 
                 context.Response.Contextualize(requestContext =>
                 {
-                    var urlHelper = new UrlHelper(requestContext);
+                    var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                     var uriBuilder = new UriBuilder(urlHelper.MakeAbsolute("/")) { Path = urlHelper.RouteUrl(displayRouteValues) };
                     link.Add(uriBuilder.Uri.OriginalString);
                 });
@@ -92,7 +93,7 @@ namespace Orchard.Tags.Feeds
                 context.Builder.AddProperty(context, null, "description", T("Content tagged with {0}", tag.TagName).ToString());
                 context.Response.Contextualize(requestContext =>
                 {
-                    var urlHelper = new UrlHelper(requestContext);
+                    var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                     context.Builder.AddProperty(context, null, "link", urlHelper.MakeAbsolute(urlHelper.RouteUrl(displayRouteValues)));
                 });
             }

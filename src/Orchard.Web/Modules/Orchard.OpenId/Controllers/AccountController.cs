@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Owin.Security;
 using Microsoft.Owin.Security.Cookies;
 using Microsoft.Owin.Security.OpenIdConnect;
@@ -53,7 +54,7 @@ namespace Orchard.OpenId.Controllers
         [HttpGet]
         public ActionResult LogOn(string returnUrl)
         {
-            if (Request.IsAuthenticated)
+            if (Request.IsAuthenticated())
             {
                 return Redirect("~/");
             }
@@ -64,7 +65,6 @@ namespace Orchard.OpenId.Controllers
         }
 
         [HttpPost]
-        [ValidateInput(false)]
         [SuppressMessage("Microsoft.Design", "CA1054:UriParametersShouldNotBeStrings", Justification = "Needs to take same parameter type as Controller.Redirect()")]
         public ActionResult LogOn(string userNameOrEmail, string password, string returnUrl, bool rememberMe = false)
         {
@@ -100,7 +100,7 @@ namespace Orchard.OpenId.Controllers
             if (string.IsNullOrWhiteSpace(openIdProvider))
                 openIdProvider = OpenIdConnectAuthenticationDefaults.AuthenticationType;
 
-            if (Request.IsAuthenticated)
+            if (Request.IsAuthenticated())
             {
                 this.RedirectLocal(returnUrl);
                 return;
@@ -149,7 +149,7 @@ namespace Orchard.OpenId.Controllers
 
         public ActionResult AccessDenied()
         {
-            var returnUrl = Request.QueryString["ReturnUrl"];
+            var returnUrl = Request.Query["ReturnUrl"];
             var currentUser = _authenticationService.GetAuthenticatedUser();
 
             if (currentUser == null)

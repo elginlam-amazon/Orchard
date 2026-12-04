@@ -14,13 +14,13 @@ namespace Orchard.Environment.Configuration
         {
             var tenantName = string.Format("{0}:{1}", _shellSettings.Name, name);
 
-            var appSettingsValue = ConfigurationManager.AppSettings[tenantName] ?? ConfigurationManager.AppSettings[name];
+            var appSettingsValue = OrchardConfiguration.GetAppSetting(tenantName) ?? OrchardConfiguration.GetAppSetting(name);
             if (appSettingsValue != null)
             {
                 return appSettingsValue;
             }
 
-            var connectionStringSettings = ConfigurationManager.ConnectionStrings[tenantName] ?? ConfigurationManager.ConnectionStrings[name];
+            var connectionStringSettings = OrchardConfiguration.GetConnectionStringSettings(tenantName) ?? OrchardConfiguration.GetConnectionStringSettings(name);
             if (connectionStringSettings != null)
             {
                 return connectionStringSettings.ConnectionString;

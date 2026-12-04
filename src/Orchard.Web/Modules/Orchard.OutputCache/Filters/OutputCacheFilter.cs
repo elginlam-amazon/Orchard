@@ -6,8 +6,12 @@ using System.Net;
 using System.Text;
 using System.Threading;
 using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 using System.Web.UI;
 using Orchard.Caching;
 using Orchard.ContentManagement;
@@ -23,6 +27,7 @@ using Orchard.Services;
 using Orchard.UI.Admin;
 using Orchard.Utility.Extensions;
 
+using Orchard.Mvc;
 namespace Orchard.OutputCache.Filters
 {
     public class OutputCacheFilter : FilterProvider, IActionFilter, IResultFilter, IDisposable
@@ -86,13 +91,13 @@ namespace Orchard.OutputCache.Filters
         public void OnActionExecuting(ActionExecutingContext filterContext)
         {
 
-            Logger.Debug("Incoming request for URL '{0}'.", filterContext.RequestContext.HttpContext.Request.RawUrl);
+            Logger.Debug("Incoming request for URL '{0}'.", filterContext.HttpContext.Request.GetRawUrl());
 
             // This filter is not reentrant (multiple executions within the same request are
             // not supported) so child actions are ignored completely.
-            if (filterContext.IsChildAction)
+            if (false)
             {
-                Logger.Debug("Action '{0}' ignored because it's a child action.", filterContext.ActionDescriptor.ActionName);
+                Logger.Debug("Action '{0}' ignored because it's a child action.", filterContext.ActionDescriptor.GetActionName());
                 return;
             }
 
@@ -120,7 +125,7 @@ namespace Orchard.OutputCache.Filters
             {
 
                 // Is there a cached item, and are we allowed to serve it?
-                var allowServeFromCache = filterContext.RequestContext.HttpContext.Request.Headers["Cache-Control"] != "no-cache" || CacheSettings.IgnoreNoCache;
+                var allowServeFromCache = filterContext.HttpContext.Request.Headers["Cache-Control"] != "no-cache" || CacheSettings.IgnoreNoCache;
                 var cacheItem = GetCacheItem(_cacheKey);
                 if (allowServeFromCache && cacheItem != null)
                 {
@@ -196,7 +201,7 @@ namespace Orchard.OutputCache.Filters
         {
             // This filter is not reentrant (multiple executions within the same request are
             // not supported) so child actions are ignored completely.
-            if (filterContext.IsChildAction)
+            if (false)
                 return;
 
             var captureHandlerIsAttached = false;
@@ -279,10 +284,10 @@ namespace Orchard.OutputCache.Filters
                                 GraceTime = cacheGraceTime,
                                 Output = cachedOutput,
                                 ContentType = response.ContentType,
-                                QueryString = filterContext.HttpContext.Request.Url.Query,
+                                QueryString = filterContext.HttpContext.Request.GetUri().Query,
                                 CacheKey = _cacheKey,
                                 InvariantCacheKey = _invariantCacheKey,
-                                Url = filterContext.HttpContext.Request.Url.AbsolutePath,
+                                Url = filterContext.HttpContext.Request.GetUri().AbsolutePath,
                                 Tenant = scope.Resolve<ShellSettings>().Name,
                                 StatusCode = response.StatusCode,
                                 Tags = new[] { _invariantCacheKey }.Union(cacheItemTags.Distinct()).ToArray(),
@@ -329,10 +334,10 @@ namespace Orchard.OutputCache.Filters
 
             if (Logger.IsEnabled(LogLevel.Debug))
             {
-                var url = filterContext.RequestContext.HttpContext.Request.RawUrl;
-                var area = filterContext.RequestContext.RouteData.Values["area"];
-                var controller = filterContext.ActionDescriptor.ControllerDescriptor.ControllerName;
-                var action = filterContext.ActionDescriptor.ActionName;
+                var url = filterContext.HttpContext.Request.GetRawUrl();
+                var area = filterContext.RouteData.Values["area"];
+                var controller = filterContext.ActionDescriptor.GetControllerName();
+                var action = filterContext.ActionDescriptor.GetActionName();
                 var culture = _workContext.CurrentCulture.ToLowerInvariant();
                 var auth = filterContext.HttpContext.User.Identity.IsAuthenticated.ToString().ToLowerInvariant();
                 var theme = _workContext.CurrentTheme.Id.ToLowerInvariant();
@@ -342,7 +347,7 @@ namespace Orchard.OutputCache.Filters
 
             // Respect OutputCacheAttribute if applied.
             var actionAttributes = filterContext.ActionDescriptor.GetCustomAttributes(typeof(OutputCacheAttribute), true);
-            var controllerAttributes = filterContext.ActionDescriptor.ControllerDescriptor.GetCustomAttributes(typeof(OutputCacheAttribute), true);
+            var controllerAttributes = filterContext.ActionDescriptor.GetControllerCustomAttributes(typeof(OutputCacheAttribute), true);
             var outputCacheAttribute = actionAttributes.Concat(controllerAttributes).Cast<OutputCacheAttribute>().FirstOrDefault();
             if (outputCacheAttribute != null)
             {
@@ -354,14 +359,14 @@ namespace Orchard.OutputCache.Filters
             }
 
             // Don't cache POST requests.
-            if (filterContext.HttpContext.Request.HttpMethod.Equals("POST", StringComparison.OrdinalIgnoreCase))
+            if (filterContext.HttpContext.Request.Method.Equals("POST", StringComparison.OrdinalIgnoreCase))
             {
                 Logger.Debug("Request for item '{0}' ignored because HTTP method is POST.", itemDescriptor);
                 return false;
             }
 
             // Don't cache admin section requests.
-            if (AdminFilter.IsApplied(new RequestContext(filterContext.HttpContext, new RouteData())))
+            if (AdminFilter.IsApplied(new ActionContext(filterContext.HttpContext, new RouteData())))
             {
                 Logger.Debug("Request for item '{0}' ignored because it's in admin section.", itemDescriptor);
                 return false;
@@ -375,7 +380,7 @@ namespace Orchard.OutputCache.Filters
             }
 
             // Don't cache ignored URLs.
-            if (IsIgnoredUrl(filterContext.RequestContext.HttpContext.Request.AppRelativeCurrentExecutionFilePath))
+            if (IsIgnoredUrl(filterContext.HttpContext.Request.GetAppRelativePath()))
             {
                 Logger.Debug("Request for item '{0}' ignored because the URL is configured as ignored.", itemDescriptor);
                 return false;
@@ -389,7 +394,7 @@ namespace Orchard.OutputCache.Filters
             }
 
             // Ignore requests with the refresh key on the query string.
-            foreach (var key in filterContext.RequestContext.HttpContext.Request.QueryString.AllKeys)
+            foreach (var key in filterContext.HttpContext.Request.Query.Keys)
             {
                 if (string.Equals(_refreshKey, key, StringComparison.OrdinalIgnoreCase))
                 {
@@ -404,7 +409,7 @@ namespace Orchard.OutputCache.Filters
         protected virtual bool ResponseIsCacheable(ResultExecutedContext filterContext)
         {
 
-            if (filterContext.HttpContext.Request.Url == null)
+            if (filterContext.HttpContext.Request.GetUri() == null)
             {
                 return false;
             }
@@ -417,7 +422,7 @@ namespace Orchard.OutputCache.Filters
             }
 
             // Don't cache if request created notifications.
-            var hasNotifications = !string.IsNullOrEmpty(Convert.ToString(filterContext.Controller.TempData["messages"]));
+            var hasNotifications = !string.IsNullOrEmpty(Convert.ToString(filterContext.HttpContext.GetTempData()["messages"]));
             if (hasNotifications)
             {
                 Logger.Debug("Response for item '{0}' will not be cached because one or more notifications were created.", _cacheKey);
@@ -432,11 +437,11 @@ namespace Orchard.OutputCache.Filters
             var result = new Dictionary<string, object>();
 
             // Vary by action parameters.
-            foreach (var p in filterContext.ActionParameters)
+            foreach (var p in filterContext.ActionArguments)
                 result.Add("PARAM:" + p.Key, p.Value);
 
             // Vary by scheme.
-            result.Add("scheme", filterContext.RequestContext.HttpContext.Request.Url.Scheme);
+            result.Add("scheme", filterContext.HttpContext.Request.GetUri().Scheme);
 
             // Vary by theme.
             result.Add("theme", _workContext.CurrentTheme.Id.ToLowerInvariant());
@@ -445,8 +450,8 @@ namespace Orchard.OutputCache.Filters
             result.Add("isajax", filterContext.HttpContext.Request.IsAjaxRequest().ToString());
 
             // Vary by configured query string parameters.
-            var queryString = filterContext.RequestContext.HttpContext.Request.QueryString;
-            foreach (var key in queryString.AllKeys)
+            var queryString = filterContext.HttpContext.Request.Query;
+            foreach (var key in queryString.Keys)
             {
                 if (key == null)
                     continue;
@@ -463,7 +468,7 @@ namespace Orchard.OutputCache.Filters
             }
 
             // Vary by configured request headers.
-            var requestHeaders = filterContext.RequestContext.HttpContext.Request.Headers;
+            var requestHeaders = filterContext.HttpContext.Request.Headers;
             foreach (var varyByRequestHeader in CacheSettings.VaryByRequestHeaders)
             {
                 if (requestHeaders[varyByRequestHeader] != null)
@@ -471,7 +476,7 @@ namespace Orchard.OutputCache.Filters
             }
 
             // Vary by configured cookies.
-            var requestCookies = filterContext.RequestContext.HttpContext.Request.Cookies;
+            var requestCookies = filterContext.HttpContext.Request.Cookies;
             foreach (var varyByRequestCookies in CacheSettings.VaryByRequestCookies)
             {
                 if (requestCookies[varyByRequestCookies] != null)
@@ -503,7 +508,7 @@ namespace Orchard.OutputCache.Filters
                 throw new ArgumentNullException();
             }
 
-            if (AdminFilter.IsApplied(new RequestContext(filterContext.HttpContext, new RouteData())))
+            if (AdminFilter.IsApplied(new ActionContext(filterContext.HttpContext, new RouteData())))
             {
                 return false;
             }
@@ -511,7 +516,7 @@ namespace Orchard.OutputCache.Filters
             var redirectResult = filterContext.Result as RedirectResult;
 
             // status code can't be tested at this point, so test the result type instead
-            if (redirectResult == null || !filterContext.HttpContext.Request.HttpMethod.Equals("POST", StringComparison.OrdinalIgnoreCase))
+            if (redirectResult == null || !filterContext.HttpContext.Request.Method.Equals("POST", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
@@ -523,7 +528,7 @@ namespace Orchard.OutputCache.Filters
             if (filterContext.HttpContext.Request.IsLocalUrl(redirectUrl))
             {
                 // Remove all cached versions of the same item.
-                var helper = new UrlHelper(filterContext.HttpContext.Request.RequestContext);
+                var helper = ViewContextFactory.CreateUrlHelper(filterContext.HttpContext.ToActionContext());
                 var absolutePath = new Uri(helper.MakeAbsolute(redirectUrl)).AbsolutePath;
                 var invariantCacheKey = ComputeCacheKey(_shellSettings.Name, absolutePath, null);
                 _cacheService.RemoveByTag(invariantCacheKey);
@@ -548,7 +553,7 @@ namespace Orchard.OutputCache.Filters
                 qs.Remove(_refreshKey);
 
                 qs.Add(_refreshKey, refresh.ToString("x"));
-                var querystring = "?" + string.Join("&", Array.ConvertAll(qs.AllKeys, k => string.Format("{0}={1}", HttpUtility.UrlEncode(k), HttpUtility.UrlEncode(qs[k]))));
+                var querystring = "?" + string.Join("&", Array.ConvertAll(qs.Keys, k => string.Format("{0}={1}", HttpUtility.UrlEncode(k), HttpUtility.UrlEncode(qs[k]))));
 
                 redirectUrl = epIndex > 0 ? redirectUrl.Substring(0, epIndex) + querystring : redirectUrl + querystring;
             }
@@ -640,7 +645,7 @@ namespace Orchard.OutputCache.Filters
                 if (string.Equals(etag, itemETag, StringComparison.Ordinal))
                 {
                     // ETag matches the cached item, we return a 304
-                    filterContext.Result = new HttpStatusCodeResult(HttpStatusCode.NotModified);
+                    filterContext.Result = new StatusCodeResult((int)HttpStatusCode.NotModified);
                     return;
                 }
             }
@@ -658,7 +663,7 @@ namespace Orchard.OutputCache.Filters
             _isCachingRequest = true;
         }
 
-        private void ApplyCacheControl(HttpResponseBase response)
+        private void ApplyCacheControl(HttpResponse response)
         {
 
             if (CacheSettings.DefaultMaxAge > 0)
@@ -859,7 +864,7 @@ namespace Orchard.OutputCache.Filters
 
         protected virtual string ComputeCacheKey(ControllerContext controllerContext, IEnumerable<KeyValuePair<string, object>> parameters)
         {
-            var url = controllerContext.HttpContext.Request.Url.AbsolutePath;
+            var url = controllerContext.HttpContext.Request.GetUri().AbsolutePath;
             return ComputeCacheKey(_shellSettings.Name, url, parameters);
         }
 

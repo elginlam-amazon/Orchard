@@ -1,6 +1,8 @@
 using System;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Orchard.Layouts.Elements;
 using Orchard.Layouts.Models;
 using Orchard.Localization;
@@ -10,7 +12,7 @@ namespace Orchard.Layouts.Helpers
     public static class SnippetHtmlExtensions
     {
 
-        public static SnippetFieldDescriptorBuilder SnippetField(this HtmlHelper htmlHelper, string name, string type = null)
+        public static SnippetFieldDescriptorBuilder SnippetField(this IHtmlHelper htmlHelper, string name, string type = null)
         {
             var shape = (dynamic)htmlHelper.ViewData.Model;
 
@@ -19,7 +21,7 @@ namespace Orchard.Layouts.Helpers
                 .WithType(type);
         }
 
-        public class SnippetFieldDescriptorBuilder : IHtmlString
+        public class SnippetFieldDescriptorBuilder : IHtmlContent
         {
             private readonly dynamic _shape;
 

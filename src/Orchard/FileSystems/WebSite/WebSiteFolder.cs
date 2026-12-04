@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
+using Orchard.Environment;
 using Orchard.Caching;
 using Orchard.FileSystems.VirtualPath;
 using Orchard.Logging;
@@ -126,7 +126,7 @@ namespace Orchard.FileSystems.WebSite
         {
             // todo: use IVirtualPathProvider instance instead of static.
             // Currently IVirtualPathProvider has no way of doing normalization like this
-            return HostingEnvironment.VirtualPathProvider.GetFile(virtualPath).VirtualPath;
+            return OrchardHostingEnvironment.ApplicationVirtualPath.TrimEnd('/') + "/" + OrchardHostingEnvironment.ToRelativePath(virtualPath);
         }
     }
 }

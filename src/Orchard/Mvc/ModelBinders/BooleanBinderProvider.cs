@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Orchard.Mvc.ModelBinders
 {
@@ -18,28 +19,27 @@ namespace Orchard.Mvc.ModelBinders
                          };
         }
 
-        public object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        public Task BindModelAsync(ModelBindingContext bindingContext)
         {
-            // returning null from here allows the downstream method to set its own default
-            var value = false;
-            if (bindingContext != null)
+            if (bindingContext == null)
+                return Task.CompletedTask;
+
+            var valueProviderResult = bindingContext.ValueProvider?.GetValue(bindingContext.ModelName) ?? ValueProviderResult.None;
+            if (valueProviderResult == ValueProviderResult.None)
             {
-                if (bindingContext.ValueProvider
-                    ?.GetValue(bindingContext.ModelName) == null)
-                {
-                    // this is the case where we are not receiving a possible value for the boolean.
-                    // Returning null is ok here, and will let the downstream method set its own defaults.
-                    return null;
-                }
+                // this is the case where we are not receiving a possible value for the boolean.
+                // Not setting a result is ok here, and will let the downstream method set its own defaults.
+                return Task.CompletedTask;
             }
+
+            bool value;
             try
             {
-                var attemptedValues = bindingContext.ValueProvider
-                    .GetValue(bindingContext.ModelName)
-                    .AttemptedValue
-                    // for bool, AttemptedValue may be "true,false" because in the form there may be
-                    // a checkbox and an hidden input.
-                    .Split(new char[] { ',' });
+                // for bool, the values may be "true,false" because in the form there may be
+                // a checkbox and an hidden input.
+                var attemptedValues = valueProviderResult.Values
+                    .SelectMany(v => v.Split(new char[] { ',' }))
+                    .ToArray();
                 value = attemptedValues
                     .Select(v => Convert.ToBoolean(v))
                     // This Aggregate operation works because the "true" is normally only there when
@@ -49,12 +49,14 @@ namespace Orchard.Mvc.ModelBinders
                 // The steps above don't affect binding booleans from any where other than a form,
                 // because those won't give us here a list of possible values to aggregate.
             }
-            catch
+            catch (Exception exception)
             {
-                bindingContext.ModelState.AddModelError(bindingContext.ModelName, new FormatException());
-                return null;
+                bindingContext.ModelState.AddModelError(bindingContext.ModelName, new FormatException(exception.Message, exception), bindingContext.ModelMetadata);
+                return Task.CompletedTask;
             }
-            return value;
+
+            bindingContext.Result = ModelBindingResult.Success(value);
+            return Task.CompletedTask;
         }
     }
 }

@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Timers;
-using System.Web.Compilation;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.Extensions.DependencyInjection;
 using Orchard.Exceptions;
 using Orchard.FileSystems.VirtualPath;
 using Orchard.Logging;
@@ -19,11 +20,13 @@ namespace Orchard.Environment
     public class ViewsBackgroundCompilation : IViewsBackgroundCompilation
     {
         private readonly IVirtualPathProvider _virtualPathProvider;
+        private readonly IServiceProvider _applicationServices;
         private volatile bool _stopping;
 
-        public ViewsBackgroundCompilation(IVirtualPathProvider virtualPathProvider)
+        public ViewsBackgroundCompilation(IVirtualPathProvider virtualPathProvider, IServiceProvider applicationServices = null)
         {
             _virtualPathProvider = virtualPathProvider;
+            _applicationServices = applicationServices;
 
             Logger = NullLogger.Instance;
         }
@@ -107,6 +110,14 @@ namespace Orchard.Environment
                 .DirectoriesToBrowse
                 .SelectMany(folder => GetViewDirectories(folder, context.FileExtensionsToCompile));
 
+            // The views are compiled by the Razor view engine of the application.
+            var razorViewEngine = _applicationServices?.GetService<IRazorViewEngine>();
+            if (razorViewEngine == null)
+            {
+                Logger.Information("Background compilation of views skipped: no Razor view engine is available");
+                return;
+            }
+
             int directoryCount = 0;
             foreach (var viewDirectory in directories)
             {
@@ -124,7 +135,7 @@ namespace Orchard.Environment
                     break;
                 }
 
-                CompileDirectory(context, viewDirectory);
+                CompileDirectory(razorViewEngine, context, viewDirectory);
                 directoryCount++;
             }
 
@@ -132,10 +143,10 @@ namespace Orchard.Environment
             Logger.Information("Ending background compilation of views, {0} directories processed in {1} sec", directoryCount, totalTime.Elapsed.TotalSeconds);
         }
 
-        private void CompileDirectory(CompilationContext context, string viewDirectory)
+        private void CompileDirectory(IRazorViewEngine razorViewEngine, CompilationContext context, string viewDirectory)
         {
             // Prevent processing of the same directories multiple times (slight performance optimization,
-            // as the build manager second call to compile a view is essentially a "no-op".
+            // as the view engine second call to compile a view is essentially a "no-op".
             if (context.ProcessedDirectories.Contains(viewDirectory))
                 return;
             context.ProcessedDirectories.Add(viewDirectory);
@@ -144,13 +155,18 @@ namespace Orchard.Environment
             stopwatch.Start();
             try
             {
-                var firstFile = _virtualPathProvider
+                // Razor views are compiled one file at a time (there is no batch compilation of a directory).
+                var files = _virtualPathProvider
                     .ListFiles(viewDirectory)
-                    .Where(f => context.FileExtensionsToCompile.Any(e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
-                    .FirstOrDefault();
+                    .Where(f => context.FileExtensionsToCompile.Any(e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)));
 
-                if (firstFile != null)
-                    BuildManager.GetCompiledAssembly(firstFile);
+                foreach (var file in files)
+                {
+                    if (_stopping)
+                        break;
+
+                    razorViewEngine.GetView(executingFilePath: null, viewPath: file, isMainPage: false);
+                }
             }
             catch (Exception ex)
             {

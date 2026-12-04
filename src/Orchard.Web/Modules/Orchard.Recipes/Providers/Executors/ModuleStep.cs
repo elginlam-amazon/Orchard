@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using System.Web.Hosting;
+using Orchard.Environment;
 using Orchard.Environment.Extensions;
 using Orchard.Environment.Extensions.Models;
 using Orchard.Logging;
@@ -94,7 +94,7 @@ namespace Orchard.Recipes.Providers.Executors
                 if (!ModuleAlreadyInstalled(packagingEntry.PackageId))
                 {
                     Logger.Information("Installing module {0}.", packagingEntry.Title);
-                    _packageManager.Install(packagingEntry.PackageId, packagingEntry.Version, packagingSource.FeedUrl, HostingEnvironment.MapPath("~/"));
+                    _packageManager.Install(packagingEntry.PackageId, packagingEntry.Version, packagingSource.FeedUrl, OrchardHostingEnvironment.MapPath("~/"));
                 }
                 installed = true;
             }

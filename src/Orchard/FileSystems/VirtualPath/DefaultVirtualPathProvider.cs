@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web;
-using System.Web.Hosting;
+using System.Security.Cryptography;
+using System.Text;
+using Orchard.Environment;
 using Orchard.Exceptions;
 using Orchard.Logging;
 
@@ -25,22 +26,16 @@ namespace Orchard.FileSystems.VirtualPath
 
         public virtual IEnumerable<string> ListFiles(string path)
         {
-            return HostingEnvironment
-                .VirtualPathProvider
-                .GetDirectory(path)
-                .Files
-                .OfType<VirtualFile>()
-                .Select(f => VirtualPathUtility.ToAppRelative(f.VirtualPath));
+            var basePath = ToAppRelativeDirectory(path);
+            return Directory.EnumerateFiles(MapPath(path))
+                .Select(f => basePath + Path.GetFileName(f));
         }
 
         public virtual IEnumerable<string> ListDirectories(string path)
         {
-            return HostingEnvironment
-                .VirtualPathProvider
-                .GetDirectory(path)
-                .Directories
-                .OfType<VirtualDirectory>()
-                .Select(d => VirtualPathUtility.ToAppRelative(d.VirtualPath));
+            var basePath = ToAppRelativeDirectory(path);
+            return Directory.EnumerateDirectories(MapPath(path))
+                .Select(d => basePath + Path.GetFileName(d) + "/");
         }
 
         public virtual string Combine(params string[] paths)
@@ -55,7 +50,7 @@ namespace Orchard.FileSystems.VirtualPath
 
             try
             {
-                string result = VirtualPathUtility.ToAppRelative(virtualPath);
+                string result = NormalizeAppRelative(virtualPath);
 
                 // In some cases, ToAppRelative doesn't normalize the path. In those cases,
                 // the path is invalid.
@@ -128,7 +123,40 @@ namespace Orchard.FileSystems.VirtualPath
 
         public virtual Stream OpenFile(string virtualPath)
         {
-            return HostingEnvironment.VirtualPathProvider.GetFile(virtualPath).Open();
+            return File.OpenRead(MapPath(virtualPath));
+        }
+
+        private string ToAppRelativeDirectory(string path)
+        {
+            var appRelative = NormalizeAppRelative(path) ?? path;
+            return appRelative.EndsWith("/") ? appRelative : appRelative + "/";
+        }
+
+        /// <summary>
+        /// Converts a virtual path to an application relative path ("~/..."), resolving "." and ".." segments.
+        /// </summary>
+        private static string NormalizeAppRelative(string virtualPath)
+        {
+            var relativePath = OrchardHostingEnvironment.ToRelativePath(virtualPath);
+            var segments = new List<string>();
+            foreach (var segment in relativePath.Split('/'))
+            {
+                if (segment == "." || segment.Length == 0)
+                    continue;
+                if (segment == "..")
+                {
+                    if (segments.Count == 0)
+                        throw new ArgumentException("The virtual path '" + virtualPath + "' goes outside of the application.", nameof(virtualPath));
+                    segments.RemoveAt(segments.Count - 1);
+                    continue;
+                }
+                segments.Add(segment);
+            }
+
+            var result = "~/" + string.Join("/", segments);
+            if (virtualPath.EndsWith("/") && segments.Count > 0)
+                result += "/";
+            return result;
         }
 
         public virtual StreamWriter CreateText(string virtualPath)
@@ -143,17 +171,7 @@ namespace Orchard.FileSystems.VirtualPath
 
         public virtual DateTime GetFileLastWriteTimeUtc(string virtualPath)
         {
-#if true
-            // This code is less "pure" than the code below, but performs fewer file I/O, and it 
-            // has been measured to make a significant difference (4x) on slow file systems.
             return File.GetLastWriteTimeUtc(MapPath(virtualPath));
-#else
-            var dependency = HostingEnvironment.VirtualPathProvider.GetCacheDependency(virtualPath, new[] { virtualPath }, DateTime.UtcNow);
-            if (dependency == null) {
-                throw new Exception(string.Format("Invalid virtual path: '{0}'", virtualPath));
-            }
-            return dependency.UtcLastModified;
-#endif
         }
 
         public string GetFileHash(string virtualPath)
@@ -163,7 +181,28 @@ namespace Orchard.FileSystems.VirtualPath
 
         public string GetFileHash(string virtualPath, IEnumerable<string> dependencies)
         {
-            return HostingEnvironment.VirtualPathProvider.GetFileHash(virtualPath, dependencies);
+            // The hash combines the path, last write time and size of each dependency.
+            var builder = new StringBuilder();
+            foreach (var dependency in dependencies)
+            {
+                var physicalPath = MapPath(dependency);
+                builder.Append(dependency.ToLowerInvariant());
+                if (File.Exists(physicalPath))
+                {
+                    var fileInfo = new FileInfo(physicalPath);
+                    builder.Append(';').Append(fileInfo.LastWriteTimeUtc.Ticks).Append(';').Append(fileInfo.Length);
+                }
+                else if (Directory.Exists(physicalPath))
+                {
+                    builder.Append(';').Append(Directory.GetLastWriteTimeUtc(physicalPath).Ticks);
+                }
+                builder.Append('|');
+            }
+
+            using (var sha256 = SHA256.Create())
+            {
+                return Convert.ToBase64String(sha256.ComputeHash(Encoding.UTF8.GetBytes(builder.ToString())));
+            }
         }
 
         public virtual void DeleteFile(string virtualPath)
@@ -173,12 +212,13 @@ namespace Orchard.FileSystems.VirtualPath
 
         public virtual string MapPath(string virtualPath)
         {
-            return HostingEnvironment.MapPath(virtualPath);
+            return OrchardHostingEnvironment.MapPath(virtualPath);
         }
 
         public virtual bool FileExists(string virtualPath)
         {
-            return HostingEnvironment.VirtualPathProvider.FileExists(virtualPath);
+            var physicalPath = MapPath(virtualPath);
+            return physicalPath != null && File.Exists(physicalPath);
         }
 
         public virtual bool TryFileExists(string virtualPath)
@@ -203,7 +243,8 @@ namespace Orchard.FileSystems.VirtualPath
 
         public virtual bool DirectoryExists(string virtualPath)
         {
-            return HostingEnvironment.VirtualPathProvider.DirectoryExists(virtualPath);
+            var physicalPath = MapPath(virtualPath);
+            return physicalPath != null && Directory.Exists(physicalPath);
         }
 
         public virtual void CreateDirectory(string virtualPath)

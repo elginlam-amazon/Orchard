@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Linq;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace Orchard.Utility.Extensions
 {

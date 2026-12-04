@@ -114,7 +114,7 @@ namespace Orchard.Layouts.Providers
                     if (result == null)
                         continue;
 
-                    context.Element.Data[name] = result.AttemptedValue;
+                    context.Element.Data[name] = result.AttemptedValue();
                 }
             }
 

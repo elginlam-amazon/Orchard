@@ -1,6 +1,6 @@
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using System.Xml.Linq;
 using Orchard.Blogs.Models;
 using Orchard.Blogs.Routing;
@@ -9,6 +9,7 @@ using Orchard.Environment.Extensions;
 using Orchard.Logging;
 using Orchard.Mvc.Extensions;
 
+using Orchard.Mvc;
 namespace Orchard.Blogs.Controllers
 {
     [OrchardFeature("Orchard.Blogs.RemotePublishing")]
@@ -39,16 +40,16 @@ namespace Orchard.Blogs.Controllers
             var blogPath = _rsdConstraint.FindPath(path);
 
             if (blogPath == null)
-                return HttpNotFound();
+                return NotFound();
 
             BlogPart blogPart = _blogService.Get(blogPath);
 
             if (blogPart == null)
-                return HttpNotFound();
+                return NotFound();
 
             const string manifestUri = "http://archipelago.phrasewise.com/rsd";
 
-            var urlHelper = new UrlHelper(ControllerContext.RequestContext, _routeCollection);
+            var urlHelper = ViewContextFactory.CreateUrlHelper(ControllerContext);
             var url = urlHelper.AbsoluteAction("", "", new { Area = "XmlRpc" });
 
             var options = new XElement(

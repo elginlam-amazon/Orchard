@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Dashboards
@@ -12,7 +12,7 @@ namespace Orchard.Dashboards
             var routeDescriptors = new[] {
                 new RouteDescriptor {
                     Priority = -4,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Admin",
                         new RouteValueDictionary {
                             {"area", "Orchard.Dashboards"},
@@ -22,12 +22,11 @@ namespace Orchard.Dashboards
                         new RouteValueDictionary(),
                         new RouteValueDictionary {
                             {"area", "Orchard.Dashboards"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
 
                 new RouteDescriptor {
-                    Route = new Route(
+                    Route = new MvcRoute(
                     "Admin/Dashboards/Settings",
                     new RouteValueDictionary {
                         {"area", "Orchard.Dashboards"},
@@ -37,12 +36,11 @@ namespace Orchard.Dashboards
                     new RouteValueDictionary(),
                     new RouteValueDictionary {
                         {"area", "Orchard.Dashboards"}
-                    },
-                    new MvcRouteHandler())
+                    })
                 },
 
                 new RouteDescriptor {
-                    Route = new Route(
+                    Route = new MvcRoute(
                     "Admin/Dashboards/List",
                     new RouteValueDictionary {
                         {"area", "Orchard.Dashboards"},
@@ -52,8 +50,7 @@ namespace Orchard.Dashboards
                     new RouteValueDictionary(),
                     new RouteValueDictionary {
                         {"area", "Orchard.Dashboards"}
-                    },
-                    new MvcRouteHandler())
+                    })
                 }
             };
 

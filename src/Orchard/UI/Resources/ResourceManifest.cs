@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment.Extensions.Models;
 
 namespace Orchard.UI.Resources

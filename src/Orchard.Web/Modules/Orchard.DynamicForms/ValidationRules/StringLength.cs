@@ -14,7 +14,7 @@ namespace Orchard.DynamicForms.ValidationRules
         {
             if (Minimum != null)
             {
-                if (context.AttemptedValue == null || context.AttemptedValue.Length < Minimum)
+                if (context.AttemptedValue() == null || context.AttemptedValue().Length < Minimum)
                 {
                     var message = GetValidationMessage(context);
                     context.ModelState.AddModelError(context.FieldName, message.Text);
@@ -23,7 +23,7 @@ namespace Orchard.DynamicForms.ValidationRules
 
             if (Maximum != null)
             {
-                if (context.AttemptedValue == null || context.AttemptedValue.Length > Maximum)
+                if (context.AttemptedValue() == null || context.AttemptedValue().Length > Maximum)
                 {
                     var message = GetValidationMessage(context);
                     context.ModelState.AddModelError(context.FieldName, message.Text);

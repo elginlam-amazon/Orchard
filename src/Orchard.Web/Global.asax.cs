@@ -1,6 +1,6 @@
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Autofac;
 using Orchard.Environment;
 using Orchard.WarmupStarter;

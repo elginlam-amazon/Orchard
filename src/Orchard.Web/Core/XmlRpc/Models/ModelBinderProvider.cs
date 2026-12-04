@@ -1,5 +1,8 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Http;
 using System.Xml;
 using System.Xml.Linq;
 using Orchard.Core.XmlRpc.Services;
@@ -27,15 +30,13 @@ namespace Orchard.Core.XmlRpc.Models
                          };
         }
 
-        public object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        public async Task BindModelAsync(ModelBindingContext bindingContext)
         {
             // Ah! xmlrpc is a value provider!!!
             // TODO: refactor this? 
-            using (var xmlReader = XmlReader.Create(controllerContext.HttpContext.Request.InputStream))
-            {
-                var element = XElement.Load(xmlReader);
-                return _mapper.MapToMethodCall(element);
-            }
+            var request = bindingContext.HttpContext.Request;
+            var element = await XElement.LoadAsync(request.Body, LoadOptions.None, bindingContext.HttpContext.RequestAborted);
+            bindingContext.Result = ModelBindingResult.Success(_mapper.MapToMethodCall(element));
         }
     }
 }

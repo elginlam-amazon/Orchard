@@ -1,5 +1,6 @@
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.Comments.Models;
 using Orchard.Comments.Services;
 using Orchard.ContentManagement;
@@ -24,7 +25,7 @@ namespace Orchard.Comments.Controllers
             T = NullLocalizer.Instance;
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         public ActionResult Create(string returnUrl)
         {
             if (!Services.Authorizer.Authorize(Permissions.AddComment, T("Couldn't add comment")))
@@ -200,7 +201,7 @@ namespace Orchard.Comments.Controllers
 
         bool IUpdateModel.TryUpdateModel<TModel>(TModel model, string prefix, string[] includeProperties, string[] excludeProperties)
         {
-            return TryUpdateModel(model, prefix, includeProperties, excludeProperties);
+            return this.TryUpdateModel(model, prefix, includeProperties, excludeProperties);
         }
 
         void IUpdateModel.AddModelError(string key, LocalizedString errorMessage)

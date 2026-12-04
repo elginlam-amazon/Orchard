@@ -1,57 +1,43 @@
 using System;
 using System.Linq;
-using System.Web.Mvc;
-using Orchard.Environment;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
 
 namespace Orchard.Mvc.ViewEngines.ThemeAwareness
 {
-    public class ThemeAwareViewEngineShim : IViewEngine, IShim
+    /// <summary>
+    /// Application wide view engine forwarding the view lookups to the theme aware view engine of the current shell.
+    /// </summary>
+    public class ThemeAwareViewEngineShim : IViewEngine
     {
-        public ThemeAwareViewEngineShim()
-        {
-            OrchardHostContainerRegistry.RegisterShim(this);
-        }
-
-        public IOrchardHostContainer HostContainer { get; set; }
-
-        public ViewEngineResult FindPartialView(ControllerContext controllerContext, string partialViewName, bool useCache)
+        public ViewEngineResult FindView(ActionContext context, string viewName, bool isMainPage)
         {
             return Forward(
-                controllerContext,
-                dve => dve.FindPartialView(controllerContext, partialViewName, useCache, false /*useDeepPaths*/),
-                EmptyViewEngineResult);
+                context,
+                dve => isMainPage
+                    ? dve.FindView(context, viewName, false /*useDeepPaths*/)
+                    : dve.FindPartialView(context, viewName, false /*useDeepPaths*/),
+                () => ViewEngineResult.NotFound(viewName, Enumerable.Empty<string>()));
         }
 
-        public ViewEngineResult FindView(ControllerContext controllerContext, string viewName, string masterName, bool useCache)
+        public ViewEngineResult GetView(string executingFilePath, string viewPath, bool isMainPage)
         {
-            return Forward(
-                controllerContext,
-                dve => dve.FindView(controllerContext, viewName, masterName, useCache, false /*useDeepPaths*/),
-                EmptyViewEngineResult);
+            // Paths are resolved by the Razor view engine.
+            return ViewEngineResult.NotFound(viewPath, Enumerable.Empty<string>());
         }
 
-        public void ReleaseView(ControllerContext controllerContext, IView view)
+        static TResult Forward<TResult>(ActionContext actionContext, Func<IThemeAwareViewEngine, TResult> forwardAction, Func<TResult> defaultAction)
         {
-            throw new NotImplementedException();
-        }
-
-        static TResult Forward<TResult>(ControllerContext controllerContext, Func<IThemeAwareViewEngine, TResult> forwardAction, Func<TResult> defaultAction)
-        {
-            var workContext = controllerContext.GetWorkContext();
+            var workContext = actionContext.GetWorkContext();
             if (workContext != null)
             {
-                var displayViewEngine = workContext.Resolve<IThemeAwareViewEngine>();
-                if (displayViewEngine != null)
+                IThemeAwareViewEngine displayViewEngine;
+                if (workContext.TryResolve(out displayViewEngine) && displayViewEngine != null)
                 {
                     return forwardAction(displayViewEngine);
                 }
             }
             return defaultAction();
-        }
-
-        static ViewEngineResult EmptyViewEngineResult()
-        {
-            return new ViewEngineResult(Enumerable.Empty<string>());
         }
     }
 }

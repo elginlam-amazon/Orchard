@@ -1,6 +1,7 @@
-using System.Web.Mvc;
-using System.Web.Mvc.Filters;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Orchard.Mvc.Extensions;
 using Orchard.Mvc.Filters;
 
 namespace Orchard.Users.Services
@@ -10,28 +11,29 @@ namespace Orchard.Users.Services
     /// This class is responsible for redirecting the user to the authentication page 
     /// of the current tenant.
     /// </summary>
-    public class AuthenticationRedirectionFilter : FilterProvider, IAuthenticationFilter
+    /// <remarks>
+    /// <see cref="IAlwaysRunResultFilter"/> also runs for results produced by short-circuiting
+    /// authorization filters, which replaces the MVC 5 authentication challenge hook.
+    /// </remarks>
+    public class AuthenticationRedirectionFilter : FilterProvider, IAlwaysRunResultFilter
     {
-
-        public void OnAuthentication(AuthenticationContext filterContext)
+        public void OnResultExecuting(ResultExecutingContext filterContext)
         {
-        }
-
-        public void OnAuthenticationChallenge(AuthenticationChallengeContext filterContext)
-        {
-            if (filterContext.Result is HttpUnauthorizedResult)
+            if (filterContext.Result is ChallengeResult)
             {
-                filterContext.HttpContext.Response.SuppressFormsAuthenticationRedirect = true;
-
                 filterContext.Result = new RedirectToRouteResult(
                     new RouteValueDictionary
                 {
                     { "controller", "Account" },
                     { "action", "AccessDenied" },
                     { "area", "Orchard.Users"},
-                    { "ReturnUrl", filterContext.HttpContext.Request.RawUrl }
+                    { "ReturnUrl", filterContext.HttpContext.Request.GetRawUrl() }
                 });
             }
+        }
+
+        public void OnResultExecuted(ResultExecutedContext filterContext)
+        {
         }
     }
 }

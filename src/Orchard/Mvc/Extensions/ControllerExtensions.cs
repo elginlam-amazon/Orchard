@@ -1,6 +1,6 @@
 using System;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.Environment.Configuration;
 using Orchard.Utility.Extensions;
 
@@ -44,7 +44,7 @@ namespace Orchard.Mvc.Extensions
                     context.TryResolve<ShellSettings>(out settings) &&
                     !string.IsNullOrWhiteSpace(settings.RequestUrlPrefix))
                 {
-                    redirectUrl = VirtualPathUtility.ToAbsolute(redirectUrl, controller.Request.ApplicationPath.TrimEnd('/') + "/" + settings.RequestUrlPrefix);
+                    redirectUrl = VirtualPathUtility.ToAbsolute(redirectUrl, controller.Request.GetApplicationPath().TrimEnd('/') + "/" + settings.RequestUrlPrefix);
                 }
             }
 

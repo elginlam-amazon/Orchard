@@ -1,5 +1,5 @@
 using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System.Xml.Linq;
 using Orchard.ContentManagement;
 using Orchard.Core.Feeds;
@@ -9,6 +9,7 @@ using Orchard.Mvc.Extensions;
 using Orchard.Taxonomies.Models;
 using Orchard.Taxonomies.Services;
 
+using Orchard.Mvc;
 namespace Orchard.Taxonomies.StandardQueries
 {
     public class TermFeedQuery : IFeedQueryProvider, IFeedQuery
@@ -60,7 +61,7 @@ namespace Orchard.Taxonomies.StandardQueries
 
                 context.Response.Contextualize(requestContext =>
                 {
-                    var urlHelper = new UrlHelper(requestContext);
+                    var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                     var uriBuilder = new UriBuilder(urlHelper.MakeAbsolute("/")) { Path = urlHelper.RouteUrl(inspector.Link) };
                     link.Add(uriBuilder.Uri.OriginalString);
                 });
@@ -71,7 +72,7 @@ namespace Orchard.Taxonomies.StandardQueries
                 context.Builder.AddProperty(context, null, "description", inspector.Description);
                 context.Response.Contextualize(requestContext =>
                 {
-                    var urlHelper = new UrlHelper(requestContext);
+                    var urlHelper = ViewContextFactory.CreateUrlHelper(requestContext);
                     context.Builder.AddProperty(context, null, "link", urlHelper.RouteUrl(inspector.Link));
                 });
             }

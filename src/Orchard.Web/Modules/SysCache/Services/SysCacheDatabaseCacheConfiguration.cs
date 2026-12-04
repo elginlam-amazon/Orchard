@@ -17,7 +17,8 @@ namespace SysCache.Services
 
         public void Configure(CacheConfigurationProperties cache)
         {
-            cache.Provider<NHibernate.Caches.SysCache2.SysCacheProvider>();
+            // The ASP.NET cache based provider (SysCache2) is replaced by the provider based on Microsoft.Extensions.Caching.Memory.
+            cache.Provider<NHibernate.Caches.CoreMemoryCache.CoreMemoryCacheProvider>();
             cache.UseQueryCache = true;
             cache.RegionsPrefix = _shellSettings.Name;
         }

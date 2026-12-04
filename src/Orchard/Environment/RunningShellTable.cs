@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment.Configuration;
 
 namespace Orchard.Environment
@@ -13,7 +13,7 @@ namespace Orchard.Environment
         void Add(ShellSettings settings);
         void Remove(ShellSettings settings);
         void Update(ShellSettings settings);
-        ShellSettings Match(HttpContextBase httpContext);
+        ShellSettings Match(HttpContext httpContext);
         ShellSettings Match(string host, string appRelativeCurrentExecutionFilePath);
     }
 
@@ -126,7 +126,7 @@ namespace Orchard.Environment
             _shellsByHostAndPrefix.Clear();
         }
 
-        public ShellSettings Match(HttpContextBase httpContext)
+        public ShellSettings Match(HttpContext httpContext)
         {
             // use Host header to prevent proxy alteration of the orignal request
             try
@@ -137,14 +137,14 @@ namespace Orchard.Environment
                     return null;
                 }
 
-                var host = httpRequest.Headers["Host"];
-                var appRelativeCurrentExecutionFilePath = httpRequest.AppRelativeCurrentExecutionFilePath;
+                var host = httpRequest.Host.Value;
+                var appRelativeCurrentExecutionFilePath = httpRequest.GetAppRelativePath();
 
                 return Match(host ?? string.Empty, appRelativeCurrentExecutionFilePath);
             }
-            catch (HttpException)
+            catch (ObjectDisposedException)
             {
-                // can happen on cloud service for an unknown reason
+                // can happen when the request has completed
                 return null;
             }
         }

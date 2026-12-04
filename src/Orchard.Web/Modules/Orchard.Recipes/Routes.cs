@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Recipes
@@ -12,7 +12,7 @@ namespace Orchard.Recipes
             var routeDescriptor = new RouteDescriptor
             {
                 Priority = 5,
-                Route = new Route(
+                Route = new MvcRoute(
                                                          "Recipes/Status/{executionId}",
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Recipes"},
@@ -22,8 +22,7 @@ namespace Orchard.Recipes
                                                          new RouteValueDictionary(),
                                                          new RouteValueDictionary {
                                                                                       {"area", "Orchard.Recipes"}
-                                                         },
-                                                         new MvcRouteHandler())
+                                                         })
             };
 
             routes.Add(routeDescriptor);

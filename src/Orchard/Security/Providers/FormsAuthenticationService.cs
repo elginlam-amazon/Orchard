@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Security;
+using Microsoft.AspNetCore.Http;
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Newtonsoft.Json;
 using Orchard.Environment.Configuration;
 using Orchard.Logging;
@@ -11,10 +14,29 @@ using Orchard.Mvc.Extensions;
 using Orchard.Services;
 using Orchard.Utility.Extensions;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.Security.Providers
 {
     public class FormsAuthenticationService : IAuthenticationService
     {
+        /// <summary>
+        /// The authentication scheme of the Orchard authentication cookie.
+        /// </summary>
+        public const string AuthenticationScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+
+        /// <summary>
+        /// Authentication property holding the path of the authentication cookie.
+        /// </summary>
+        public const string CookiePathItemKey = "orchard.CookiePath";
+
+        /// <summary>
+        /// Authentication property telling the authentication cookie requires SSL.
+        /// </summary>
+        public const string CookieRequiresSslItemKey = "orchard.CookieRequiresSsl";
+
+        public const string UserDataClaimType = "http://schemas.orchardproject.net/claims/userdata";
+        public const string VersionClaimType = "http://schemas.orchardproject.net/claims/cookieversion";
+
         private const int _cookieVersion = 4;
 
         private readonly ShellSettings _settings;
@@ -99,21 +121,10 @@ namespace Orchard.Security.Providers
         {
             _signedInUser = null;
             _isAuthenticated = false;
-            FormsAuthentication.SignOut();
 
-            // overwritting the authentication cookie for the given tenant
+            // removing the authentication cookie for the given tenant
             var httpContext = _httpContextAccessor.Current();
-            var rFormsCookie = new HttpCookie(FormsAuthentication.FormsCookieName, "")
-            {
-                Expires = DateTime.Now.AddYears(-1),
-            };
-
-            if (!string.IsNullOrEmpty(_settings.RequestUrlPrefix))
-            {
-                rFormsCookie.Path = GetCookiePath(httpContext);
-            }
-
-            httpContext.Response.Cookies.Add(rFormsCookie);
+            httpContext.SignOutAsync(AuthenticationScheme, CreateAuthenticationProperties(httpContext)).GetAwaiter().GetResult();
         }
 
         public void SetAuthenticatedUserForRequest(IUser user)
@@ -133,17 +144,22 @@ namespace Orchard.Security.Providers
                 return _signedInUser;
 
             var httpContext = _httpContextAccessor.Current();
-            if (httpContext.IsBackgroundContext() || !httpContext.Request.IsAuthenticated || !(httpContext.User.Identity is FormsIdentity))
+            var identity = httpContext.IsBackgroundContext() ? null : httpContext.User?.Identity as ClaimsIdentity;
+            if (identity == null || !identity.IsAuthenticated || identity.AuthenticationType != AuthenticationScheme)
             {
                 return null;
             }
 
-            var formsIdentity = (FormsIdentity)httpContext.User.Identity;
-
-            var userData = formsIdentity.Ticket.UserData ?? "";
+            var userData = identity.FindFirst(UserDataClaimType)?.Value ?? "";
             var userDataDictionary = new Dictionary<string, string>();
 
-            if (formsIdentity.Ticket.Version == 3)
+            int ticketVersion;
+            if (!int.TryParse(identity.FindFirst(VersionClaimType)?.Value, out ticketVersion))
+            {
+                ticketVersion = _cookieVersion;
+            }
+
+            if (ticketVersion == 3)
             {
                 var userDataSegments = userData.Split(';');
 
@@ -179,7 +195,7 @@ namespace Orchard.Security.Providers
             }
 
             // 1. Take the username
-            if (!userDataDictionary.ContainsKey("UserName"))
+            if (userDataDictionary == null || !userDataDictionary.ContainsKey("UserName"))
             {
                 return null; // should never happen, unless the cookie has been tampered with
             }
@@ -199,98 +215,74 @@ namespace Orchard.Security.Providers
             }
 
             // Upgrade old cookies
-            if (formsIdentity.Ticket.Version < 4)
+            if (ticketVersion < 4)
             {
-                UpgradeAndAddAuthCookie(_signedInUser, formsIdentity.Ticket);
+                var authenticateResult = httpContext.AuthenticateAsync(AuthenticationScheme).GetAwaiter().GetResult();
+                UpgradeAndAddAuthCookie(_signedInUser, authenticateResult?.Properties);
             }
 
             _isAuthenticated = true;
             return _signedInUser;
         }
 
-        private HttpCookie UpgradeAndAddAuthCookie(IUser user, FormsAuthenticationTicket oldTicket)
+        private void UpgradeAndAddAuthCookie(IUser user, AuthenticationProperties oldProperties)
         {
-            var ticket = UpgradeAuthenticationTicket(user, oldTicket);
-
-            var cookie = CreateCookieFromTicket(ticket);
-
             var httpContext = _httpContextAccessor.Current();
-            httpContext.Response.Cookies.Add(cookie);
+            var properties = CreateAuthenticationProperties(httpContext);
+            properties.IssuedUtc = oldProperties?.IssuedUtc;
+            properties.ExpiresUtc = oldProperties?.ExpiresUtc;
+            properties.IsPersistent = oldProperties?.IsPersistent ?? false;
 
-            return cookie;
+            httpContext.SignInAsync(AuthenticationScheme, CreatePrincipal(user), properties).GetAwaiter().GetResult();
         }
 
-        private HttpCookie CreateAndAddAuthCookie(IUser user, bool createPersistentCookie)
+        private void CreateAndAddAuthCookie(IUser user, bool createPersistentCookie)
         {
-            var ticket = NewAuthenticationTicket(user, createPersistentCookie);
-
-            var cookie = CreateCookieFromTicket(ticket);
-
             var httpContext = _httpContextAccessor.Current();
-            httpContext.Response.Cookies.Add(cookie);
+            var now = _clock.UtcNow;
 
-            return cookie;
+            var properties = CreateAuthenticationProperties(httpContext);
+            properties.IsPersistent = createPersistentCookie;
+            properties.IssuedUtc = now;
+            properties.ExpiresUtc = now.Add(GetExpirationTimeSpan());
+
+            httpContext.SignInAsync(AuthenticationScheme, CreatePrincipal(user), properties).GetAwaiter().GetResult();
         }
 
-        private HttpCookie CreateCookieFromTicket(FormsAuthenticationTicket ticket)
+        private ClaimsPrincipal CreatePrincipal(IUser user)
         {
-            var encryptedTicket = FormsAuthentication.Encrypt(ticket);
+            var identity = new ClaimsIdentity(
+                new[]
+                {
+                    new Claim(ClaimTypes.Name, user.UserName),
+                    new Claim(UserDataClaimType, ComputeUserData(user)),
+                    new Claim(VersionClaimType, _cookieVersion.ToString(CultureInfo.InvariantCulture))
+                },
+                AuthenticationScheme);
 
-            var cookie = new HttpCookie(FormsAuthentication.FormsCookieName, encryptedTicket)
-            {
-                HttpOnly = true,
-                Secure = _sslSettingsProvider.GetRequiresSSL(),
-                Path = FormsAuthentication.FormsCookiePath
-            };
+            return new ClaimsPrincipal(identity);
+        }
 
-            var httpContext = _httpContextAccessor.Current();
+        /// <summary>
+        /// The cookie of a tenant having a URL prefix is restricted to the path of the tenant,
+        /// and the cookie requires SSL when configured to do so.
+        /// The options are applied by the cookie authentication events of the application.
+        /// </summary>
+        private AuthenticationProperties CreateAuthenticationProperties(HttpContext httpContext)
+        {
+            var properties = new AuthenticationProperties();
 
             if (!string.IsNullOrEmpty(_settings.RequestUrlPrefix))
             {
-                cookie.Path = GetCookiePath(httpContext);
+                properties.Items[CookiePathItemKey] = GetCookiePath(httpContext);
             }
 
-            if (FormsAuthentication.CookieDomain != null)
+            if (_sslSettingsProvider.GetRequiresSSL())
             {
-                cookie.Domain = FormsAuthentication.CookieDomain;
+                properties.Items[CookieRequiresSslItemKey] = "true";
             }
 
-            if (ticket.IsPersistent)
-            {
-                cookie.Expires = ticket.Expiration;
-            }
-
-            return cookie;
-        }
-
-        private FormsAuthenticationTicket NewAuthenticationTicket(IUser user, bool createPersistentCookie)
-        {
-            var now = _clock.UtcNow.ToLocalTime();
-
-            var userData = ComputeUserData(user);
-
-            return new FormsAuthenticationTicket(
-                _cookieVersion,
-                user.UserName,
-                now,
-                now.Add(GetExpirationTimeSpan()),
-                createPersistentCookie,
-                userData,
-                FormsAuthentication.FormsCookiePath);
-        }
-
-        private FormsAuthenticationTicket UpgradeAuthenticationTicket(IUser user, FormsAuthenticationTicket oldTicket)
-        {
-            var userData = ComputeUserData(user);
-
-            return new FormsAuthenticationTicket(
-                _cookieVersion,
-                user.UserName,
-                oldTicket.IssueDate,
-                oldTicket.Expiration,
-                oldTicket.IsPersistent,
-                userData,
-                FormsAuthentication.FormsCookiePath);
+            return properties;
         }
 
         private Dictionary<string, string> ComputeUserDataDictionary(IUser user)
@@ -317,9 +309,9 @@ namespace Orchard.Security.Providers
             return SerializeUserDataDictionary(ComputeUserDataDictionary(user));
         }
 
-        private string GetCookiePath(HttpContextBase httpContext)
+        private string GetCookiePath(HttpContext httpContext)
         {
-            var cookiePath = httpContext.Request.ApplicationPath;
+            var cookiePath = httpContext.Request.GetApplicationPath();
             if (cookiePath != null && cookiePath.Length > 1)
             {
                 cookiePath += '/';

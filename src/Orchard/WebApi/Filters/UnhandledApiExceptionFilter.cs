@@ -1,10 +1,15 @@
 using System.Threading.Tasks;
-using System.Web.Http.Filters;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Orchard.Logging;
 
 namespace Orchard.WebApi.Filters
 {
-    public class UnhandledApiExceptionFilter : ExceptionFilterAttribute, IApiFilterProvider
+    /// <summary>
+    /// Logs the exceptions thrown by API controllers (controllers deriving from <see cref="ControllerBase"/> without view support).
+    /// </summary>
+    public class UnhandledApiExceptionFilter : IExceptionFilter, IApiFilterProvider
     {
         public UnhandledApiExceptionFilter()
         {
@@ -13,12 +18,16 @@ namespace Orchard.WebApi.Filters
 
         public ILogger Logger { get; set; }
 
-        public override void OnException(HttpActionExecutedContext actionExecutedContext)
+        public void OnException(ExceptionContext context)
         {
-            if (actionExecutedContext.Exception is TaskCanceledException)
-                Logger.Warning(actionExecutedContext.Exception, "A pending API operation was canceled by the client.");
+            var actionDescriptor = context.ActionDescriptor as ControllerActionDescriptor;
+            if (actionDescriptor == null || typeof(Controller).IsAssignableFrom(actionDescriptor.ControllerTypeInfo))
+                return;
+
+            if (context.Exception is TaskCanceledException)
+                Logger.Warning(context.Exception, "A pending API operation was canceled by the client.");
             else
-                Logger.Error(actionExecutedContext.Exception, "An unhandled exception was thrown in an API operation.");
+                Logger.Error(context.Exception, "An unhandled exception was thrown in an API operation.");
         }
     }
 }

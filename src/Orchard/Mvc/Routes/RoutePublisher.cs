@@ -1,13 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.Mvc;
-using System.Web.Routing;
-using System.Web.SessionState;
-using Castle.Core.Internal;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment;
 using Orchard.Environment.Configuration;
 using Orchard.Environment.Extensions;
@@ -17,14 +11,14 @@ namespace Orchard.Mvc.Routes
 {
     public class RoutePublisher : IRoutePublisher
     {
-        private readonly RouteCollection _routeCollection;
+        private readonly OrchardRouteCollection _routeCollection;
         private readonly ShellSettings _shellSettings;
         private readonly IWorkContextAccessor _workContextAccessor;
         private readonly IRunningShellTable _runningShellTable;
         private readonly IExtensionManager _extensionManager;
 
         public RoutePublisher(
-            RouteCollection routeCollection,
+            OrchardRouteCollection routeCollection,
             ShellSettings shellSettings,
             IWorkContextAccessor workContextAccessor,
             IRunningShellTable runningShellTable,
@@ -37,7 +31,7 @@ namespace Orchard.Mvc.Routes
             _extensionManager = extensionManager;
         }
 
-        public void Publish(IEnumerable<RouteDescriptor> routes, Func<IDictionary<string, object>, Task> env)
+        public void Publish(IEnumerable<RouteDescriptor> routes, RequestDelegate pipeline = null)
         {
             var routesArray = routes
                 .OrderByDescending(r => r.Priority)
@@ -45,33 +39,29 @@ namespace Orchard.Mvc.Routes
 
             // this is not called often, but is intended to surface problems before
             // the actual collection is modified
-            var preloading = new RouteCollection();
             foreach (var routeDescriptor in routesArray)
             {
-
                 // extract the WebApi route implementation
                 var httpRouteDescriptor = routeDescriptor as HttpRouteDescriptor;
                 if (httpRouteDescriptor != null)
                 {
-                    var httpRouteCollection = new RouteCollection();
-                    httpRouteCollection.MapHttpRoute(httpRouteDescriptor.Name, httpRouteDescriptor.RouteTemplate, httpRouteDescriptor.Defaults, httpRouteDescriptor.Constraints);
-                    routeDescriptor.Route = httpRouteCollection.First();
+                    routeDescriptor.Route = new MvcRoute(
+                        httpRouteDescriptor.RouteTemplate,
+                        new Microsoft.AspNetCore.Routing.RouteValueDictionary(httpRouteDescriptor.Defaults),
+                        new Microsoft.AspNetCore.Routing.RouteValueDictionary(httpRouteDescriptor.Constraints),
+                        null)
+                    { Name = httpRouteDescriptor.Name };
                 }
 
-                preloading.Add(routeDescriptor.Name, routeDescriptor.Route);
+                if (routeDescriptor.Route == null)
+                    throw new OrchardException(new Localization.LocalizedString("The route descriptor '" + routeDescriptor.Name + "' doesn't define a route."));
             }
 
-
-            using (_routeCollection.GetWriteLock())
+            _routeCollection.Update(routeList =>
             {
                 // existing routes are removed while the collection is briefly inaccessable
-                _routeCollection
-                    .OfType<HubRoute>()
-                    .ForEach(x => x.ReleaseShell(_shellSettings));
-
-                // HACK: For inserting names in internal dictionary when inserting route to RouteCollection.
-                var routeCollectionType = typeof(RouteCollection);
-                var namedMap = (Dictionary<string, RouteBase>)routeCollectionType.GetField("_namedMap", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_routeCollection);
+                foreach (var hubRoute in routeList.OfType<HubRoute>())
+                    hubRoute.ReleaseShell(_shellSettings);
 
                 // new routes are added
                 foreach (var routeDescriptor in routesArray)
@@ -80,10 +70,10 @@ namespace Orchard.Mvc.Routes
                     var defaultSessionState = SessionStateBehavior.Default;
 
                     ExtensionDescriptor extensionDescriptor = null;
-                    if (routeDescriptor.Route is Route)
+                    if (routeDescriptor.Route is MvcRoute)
                     {
                         object extensionId;
-                        var route = routeDescriptor.Route as Route;
+                        var route = (MvcRoute)routeDescriptor.Route;
                         if ((route.DataTokens != null && route.DataTokens.TryGetValue("area", out extensionId)) ||
                            (route.Defaults != null && route.Defaults.TryGetValue("area", out extensionId)))
                         {
@@ -92,7 +82,7 @@ namespace Orchard.Mvc.Routes
                     }
                     else if (routeDescriptor.Route is IRouteWithArea)
                     {
-                        var route = routeDescriptor.Route as IRouteWithArea;
+                        var route = (IRouteWithArea)routeDescriptor.Route;
                         extensionDescriptor = _extensionManager.GetExtension(route.Area);
                     }
 
@@ -108,7 +98,7 @@ namespace Orchard.Mvc.Routes
                     // Route-level setting overrides module-level setting (from manifest).
                     var sessionStateBehavior = routeDescriptor.SessionState == SessionStateBehavior.Default ? defaultSessionState : routeDescriptor.SessionState;
 
-                    var shellRoute = new ShellRoute(routeDescriptor.Route, _shellSettings, _workContextAccessor, _runningShellTable, env)
+                    var shellRoute = new ShellRoute(routeDescriptor.Route, _shellSettings, _workContextAccessor, _runningShellTable, pipeline)
                     {
                         IsHttpRoute = routeDescriptor is HttpRouteDescriptor,
                         SessionState = sessionStateBehavior
@@ -116,25 +106,17 @@ namespace Orchard.Mvc.Routes
 
                     var area = extensionDescriptor == null ? "" : extensionDescriptor.Id;
 
-                    var matchedHubRoute = _routeCollection.FirstOrDefault(x =>
-                    {
-                        var hubRoute = x as HubRoute;
-                        if (hubRoute == null)
-                        {
-                            return false;
-                        }
-
-                        return routeDescriptor.Priority == hubRoute.Priority && hubRoute.Area.Equals(area, StringComparison.OrdinalIgnoreCase) && hubRoute.Name == routeDescriptor.Name;
-                    }) as HubRoute;
+                    var matchedHubRoute = routeList.OfType<HubRoute>().FirstOrDefault(hubRoute =>
+                        routeDescriptor.Priority == hubRoute.Priority && hubRoute.Area.Equals(area, StringComparison.OrdinalIgnoreCase) && hubRoute.Name == routeDescriptor.Name);
 
                     if (matchedHubRoute == null)
                     {
                         matchedHubRoute = new HubRoute(routeDescriptor.Name, area, routeDescriptor.Priority, _runningShellTable);
 
                         int index;
-                        for (index = 0; index < _routeCollection.Count; index++)
+                        for (index = 0; index < routeList.Count; index++)
                         {
-                            var hubRoute = _routeCollection[index] as HubRoute;
+                            var hubRoute = routeList[index] as HubRoute;
                             if (hubRoute == null)
                             {
                                 continue;
@@ -145,18 +127,12 @@ namespace Orchard.Mvc.Routes
                             }
                         }
 
-                        _routeCollection.Insert(index, matchedHubRoute);
-
-                        // HACK: For inserting names in internal dictionary when inserting route to RouteCollection.
-                        if (!string.IsNullOrEmpty(matchedHubRoute.Name) && !namedMap.ContainsKey(matchedHubRoute.Name))
-                        {
-                            namedMap[matchedHubRoute.Name] = matchedHubRoute;
-                        }
+                        routeList.Insert(index, matchedHubRoute);
                     }
 
                     matchedHubRoute.Add(shellRoute, _shellSettings);
                 }
-            }
+            });
         }
     }
 }

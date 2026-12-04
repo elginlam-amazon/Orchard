@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Web;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Http;
 using Orchard.Environment;
 using Orchard.Environment.Descriptor.Models;
 using Orchard.Environment.Extensions;
@@ -151,7 +151,7 @@ namespace Orchard.DisplayManagement.Descriptors.ResourceBindingStrategy
             {
                 if (VirtualPathUtility.IsAbsolute(url) || VirtualPathUtility.IsAppRelative(url))
                 {
-                    return HostingEnvironment.MapPath(url.Split(_queryStringChars)[0]);
+                    return OrchardHostingEnvironment.MapPath(url.Split(_queryStringChars)[0]);
                 }
             }
             return null;
@@ -183,7 +183,7 @@ namespace Orchard.DisplayManagement.Descriptors.ResourceBindingStrategy
         {
             // normalize urls that could be like ~/ or /OrchardLocal/ or /OrchardLocal/tenant-prefix
             // driving them to a ~/ format
-            var appRelativeUrl = System.Web.VirtualPathUtility.ToAppRelative(url);
+            var appRelativeUrl = VirtualPathUtility.ToAppRelative(url);
             var path = appRelativeUrl.TrimStart('~');
             var indexOfQueryString = path.IndexOf('?');
 

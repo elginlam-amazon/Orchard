@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using System.Web.Hosting;
+using Orchard.Environment;
 using Orchard.Environment.Extensions;
 using Orchard.Environment.Extensions.Models;
 using Orchard.Logging;
@@ -111,7 +111,7 @@ namespace Orchard.Themes.Recipes.Executors
                 if (!ThemeAlreadyInstalled(packagingEntry.PackageId))
                 {
                     Logger.Information("Installing theme package '{0}'.", packagingEntry.PackageId);
-                    _packageManager.Install(packagingEntry.PackageId, packagingEntry.Version, packagingSource.FeedUrl, HostingEnvironment.MapPath("~/"));
+                    _packageManager.Install(packagingEntry.PackageId, packagingEntry.Version, packagingSource.FeedUrl, OrchardHostingEnvironment.MapPath("~/"));
                 }
                 if (current)
                 {

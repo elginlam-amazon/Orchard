@@ -1,6 +1,7 @@
+using Microsoft.AspNetCore.Mvc;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 
 using Orchard.Autoroute.Models;
 using Orchard.Autoroute.Services;
@@ -25,7 +26,7 @@ namespace Orchard.Blogs.BlogsLocalizationExtensions.Handlers
         private readonly IAutorouteService _routeService;
         private readonly ILocalizationService _localizationService;
 
-        public BlogPostPartHandler(RequestContext requestContext, IContentManager contentManager, IAutorouteService routeService, ILocalizationService localizationService, INotifier notifier)
+        public BlogPostPartHandler(ActionContext requestContext, IContentManager contentManager, IAutorouteService routeService, ILocalizationService localizationService, INotifier notifier)
         {
             _contentManager = contentManager;
             _routeService = routeService;

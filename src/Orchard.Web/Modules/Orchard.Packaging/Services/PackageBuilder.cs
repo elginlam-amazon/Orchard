@@ -5,14 +5,15 @@ using System.Linq;
 using System.Net.Mime;
 using System.Reflection;
 using System.Xml.Linq;
-using NuGet;
+using NuGet.Frameworks;
+using NuGet.Versioning;
 using Orchard.Environment;
 using Orchard.Environment.Extensions;
 using Orchard.Environment.Extensions.Models;
 using Orchard.FileSystems.VirtualPath;
 using Orchard.FileSystems.WebSite;
 using Orchard.Utility.Extensions;
-using NuGetPackageBuilder = NuGet.PackageBuilder;
+using NuGetPackageBuilder = NuGet.Packaging.PackageBuilder;
 
 namespace Orchard.Packaging.Services
 {
@@ -61,8 +62,16 @@ namespace Orchard.Packaging.Services
                 if (LoadProject(context, projectFile))
                 {
                     EmbedVirtualFile(context, projectFile, MediaTypeNames.Text.Xml);
-                    EmbedProjectFiles(context, "Compile", "Content", "None", "EmbeddedResource");
-                    EmbedReferenceFiles(context);
+                    if (IsSdkProject(context))
+                    {
+                        // SDK-style projects include all the files of the project folder
+                        EmbedExtensionFolderFiles(context, projectFile);
+                    }
+                    else
+                    {
+                        EmbedProjectFiles(context, "Compile", "Content", "None", "EmbeddedResource");
+                        EmbedReferenceFiles(context);
+                    }
                 }
                 else if (DefaultExtensionTypes.IsTheme(extensionDescriptor.ExtensionType))
                 {
@@ -91,7 +100,7 @@ namespace Orchard.Packaging.Services
         private static void SetCoreProperties(CreateContext context, ExtensionDescriptor extensionDescriptor)
         {
             context.Builder.Id = BuildPackageId(extensionDescriptor.Id, extensionDescriptor.ExtensionType);
-            context.Builder.Version = new Version(extensionDescriptor.Version);
+            context.Builder.Version = NuGetVersion.Parse(extensionDescriptor.Version);
             context.Builder.Title = extensionDescriptor.Name ?? extensionDescriptor.Id;
             context.Builder.Description = extensionDescriptor.Description;
             context.Builder.Authors.Add(extensionDescriptor.Author);
@@ -151,6 +160,31 @@ namespace Orchard.Packaging.Services
             }
         }
 
+        private static bool IsSdkProject(CreateContext context)
+        {
+            return context.Project.Root != null && context.Project.Root.Attribute("Sdk") != null;
+        }
+
+        private static void EmbedExtensionFolderFiles(CreateContext context, string projectFile)
+        {
+            var basePath = context.SourcePath;
+            foreach (var virtualPath in context.SourceFolder.ListFiles(context.SourcePath, true))
+            {
+                var relativePath = virtualPath.Replace(basePath, "");
+
+                // ignore the build output and the project file (already embedded)
+                if (IgnoreFile(virtualPath)
+                    || relativePath.StartsWith("bin/", StringComparison.OrdinalIgnoreCase)
+                    || relativePath.StartsWith("obj/", StringComparison.OrdinalIgnoreCase)
+                    || relativePath.Equals(projectFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                EmbedVirtualFile(context, relativePath, MediaTypeNames.Application.Octet);
+            }
+        }
+
         private static void EmbedThemeFiles(CreateContext context)
         {
             var basePath = context.SourcePath;
@@ -174,6 +208,11 @@ namespace Orchard.Packaging.Services
             return XName.Get(localName, "http://schemas.microsoft.com/developer/msbuild/2003");
         }
 
+        private static string ToPackagePath(string path)
+        {
+            return path.Replace('\\', '/').TrimStart('/');
+        }
+
 
         private static void BeginPackage(CreateContext context)
         {
@@ -187,12 +226,12 @@ namespace Orchard.Packaging.Services
             if (DefaultExtensionTypes.IsTheme(moduleType))
             {
                 context.SourcePath = "~/Themes/" + moduleName + "/";
-                context.TargetPath = "\\Content\\Themes\\" + moduleName + "\\";
+                context.TargetPath = "Content/Themes/" + moduleName + "/";
             }
             else
             {
                 context.SourcePath = "~/Modules/" + moduleName + "/";
-                context.TargetPath = "\\Content\\Modules\\" + moduleName + "\\";
+                context.TargetPath = "Content/Modules/" + moduleName + "/";
             }
         }
 
@@ -211,8 +250,8 @@ namespace Orchard.Packaging.Services
         {
             var file = new VirtualPackageFile(
                 context.SourceFolder,
-                context.SourcePath + relativePath,
-                context.TargetPath + relativePath);
+                context.SourcePath + relativePath.Replace('\\', '/'),
+                ToPackagePath(context.TargetPath + relativePath));
             context.Builder.Files.Add(file);
         }
 
@@ -239,7 +278,7 @@ namespace Orchard.Packaging.Services
 
         #region Nested type: CreateContext
 
-        private class VirtualPackageFile : IPackageFile
+        private class VirtualPackageFile : NuGet.Packaging.IPackageFile
         {
             private readonly IWebSiteFolder _webSiteFolder;
             private readonly string _virtualPath;
@@ -249,9 +288,18 @@ namespace Orchard.Packaging.Services
                 _webSiteFolder = webSiteFolder;
                 _virtualPath = virtualPath;
                 Path = packagePath;
+                LastWriteTime = DateTimeOffset.UtcNow;
             }
 
             public string Path { get; }
+
+            public string EffectivePath => Path;
+
+            public System.Runtime.Versioning.FrameworkName TargetFramework => null;
+
+            public NuGetFramework NuGetFramework => null;
+
+            public DateTimeOffset LastWriteTime { get; }
 
             [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Reliability", "CA2000:Dispose objects before losing scope", Justification = "Supposed to return an open stream.")]
             public Stream GetStream()

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using System.Web.Security;
 using Orchard.Environment.Configuration;
 using Orchard.Environment.Extensions;
@@ -10,6 +10,7 @@ using Orchard.Security;
 using Orchard.Security.Providers;
 using Orchard.Services;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.OpenId.Services
 {
     [OrchardFeature("Orchard.OpenId")]

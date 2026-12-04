@@ -1,6 +1,7 @@
+using Microsoft.AspNetCore.Mvc;
 using System.Linq;
 using System.Text;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using Orchard.DisplayManagement.Descriptors;
 using Orchard.DisplayManagement.Implementation;
 using Orchard.DisplayManagement.Shapes;
@@ -10,6 +11,7 @@ using Orchard.Security;
 using Orchard.UI;
 using Orchard.UI.Admin;
 
+using Microsoft.AspNetCore.Http;
 namespace Orchard.DesignerTools.Services
 {
     [OrchardFeature("Orchard.DesignerTools")]
@@ -43,12 +45,12 @@ namespace Orchard.DesignerTools.Services
                 return false;
 
             // activate on front-end only
-            if (AdminFilter.IsApplied(new RequestContext(_workContext.HttpContext, new RouteData())))
+            if (AdminFilter.IsApplied(new ActionContext(_workContext.HttpContext, new RouteData())))
                 return false;
 
             // if not logged as a site owner, still activate if it's a local request (development machine)
             if (!_authorizer.Authorize(StandardPermissions.SiteOwner))
-                return _workContext.HttpContext.Request.IsLocal;
+                return _workContext.HttpContext.Request.IsLocal();
 
             return true;
         }

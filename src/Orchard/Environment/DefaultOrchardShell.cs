@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autofac.Features.OwnedInstances;
-using Microsoft.Owin.Builder;
+using Microsoft.AspNetCore.Builder;
 using Orchard.Environment.Configuration;
 using Orchard.Exceptions;
 using Orchard.Logging;
@@ -26,6 +26,7 @@ namespace Orchard.Environment
         private readonly IModelBinderPublisher _modelBinderPublisher;
         private readonly IEnumerable<IOwinMiddlewareProvider> _owinMiddlewareProviders;
         private readonly ShellSettings _shellSettings;
+        private readonly IServiceProvider _applicationServices;
 
         public DefaultOrchardShell(
             IWorkContextAccessor workContextAccessor,
@@ -36,7 +37,8 @@ namespace Orchard.Environment
             IModelBinderPublisher modelBinderPublisher,
             ISweepGenerator sweepGenerator,
             IEnumerable<IOwinMiddlewareProvider> owinMiddlewareProviders,
-            ShellSettings shellSettings)
+            ShellSettings shellSettings,
+            IServiceProvider applicationServices = null)
         {
             _workContextAccessor = workContextAccessor;
             _routeProviders = routeProviders;
@@ -47,6 +49,7 @@ namespace Orchard.Environment
             Sweep = sweepGenerator;
             _owinMiddlewareProviders = owinMiddlewareProviders;
             _shellSettings = shellSettings;
+            _applicationServices = applicationServices;
 
             Logger = NullLogger.Instance;
         }
@@ -56,7 +59,7 @@ namespace Orchard.Environment
 
         public void Activate()
         {
-            var appBuilder = new AppBuilder();
+            var appBuilder = new ApplicationBuilder(_applicationServices ?? EmptyServiceProvider.Instance);
             appBuilder.Properties["host.AppName"] = _shellSettings.Name;
 
             using (var scope = _workContextAccessor.CreateWorkContextScope())
@@ -110,6 +113,16 @@ namespace Orchard.Environment
             });
 
             SafelyTerminate(() => Sweep.Terminate());
+        }
+
+        private class EmptyServiceProvider : IServiceProvider
+        {
+            public static readonly EmptyServiceProvider Instance = new EmptyServiceProvider();
+
+            public object GetService(Type serviceType)
+            {
+                return null;
+            }
         }
 
         private void SafelyTerminate(Action action)

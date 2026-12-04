@@ -113,7 +113,7 @@ namespace Orchard.Environment.Configuration
 
             public string GetConfiguration(string name)
             {
-                return ConfigurationManager.AppSettings[name];
+                return OrchardConfiguration.GetAppSetting(name);
             }
         }
 

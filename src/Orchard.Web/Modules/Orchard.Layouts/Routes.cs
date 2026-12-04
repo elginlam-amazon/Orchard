@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Layouts
@@ -11,7 +11,7 @@ namespace Orchard.Layouts
         {
             var routeDescriptor = new RouteDescriptor
             {
-                Route = new Route(
+                Route = new MvcRoute(
                     "Admin/Layouts/{controller}/{action}/{id}",
                     new RouteValueDictionary {
                         {"area", "Orchard.Layouts"},
@@ -20,8 +20,7 @@ namespace Orchard.Layouts
                     new RouteValueDictionary(),
                     new RouteValueDictionary() {
                         {"area", "Orchard.Layouts"}
-                    },
-                    new MvcRouteHandler())
+                    })
             };
 
             routes.Add(routeDescriptor);

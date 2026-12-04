@@ -45,7 +45,7 @@ namespace Orchard.AntiSpam.Drivers
             {
                 var workContext = _workContextAccessor.GetContext();
                 // don't display the part in the admin
-                if (AdminFilter.IsApplied(workContext.HttpContext.Request.RequestContext))
+                if (AdminFilter.IsApplied(workContext.HttpContext.ToActionContext()))
                 {
                     return null;
                 }
@@ -72,7 +72,7 @@ namespace Orchard.AntiSpam.Drivers
             var settings = workContext.CurrentSite.As<ReCaptchaSettingsPart>();
 
             // don't display the part in the admin
-            if (AdminFilter.IsApplied(workContext.HttpContext.Request.RequestContext))
+            if (AdminFilter.IsApplied(workContext.HttpContext.ToActionContext()))
             {
                 return null;
             }
@@ -88,7 +88,7 @@ namespace Orchard.AntiSpam.Drivers
             {
                 var result = ValidateRequest(//ExecuteValidateRequest(
                     settings.PrivateKey,
-                    context.Request.ServerVariables["REMOTE_ADDR"],
+                    context.Request.GetServerVariable("REMOTE_ADDR"),
                     context.Request.Form["g-recaptcha-response"]
                     );
 

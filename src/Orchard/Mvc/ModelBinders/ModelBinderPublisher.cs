@@ -1,13 +1,12 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
 
 namespace Orchard.Mvc.ModelBinders
 {
     public class ModelBinderPublisher : IModelBinderPublisher
     {
-        private readonly ModelBinderDictionary _binders;
+        private readonly PublishedModelBinders _binders;
 
-        public ModelBinderPublisher(ModelBinderDictionary binders)
+        public ModelBinderPublisher(PublishedModelBinders binders)
         {
             _binders = binders;
         }

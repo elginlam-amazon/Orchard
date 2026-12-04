@@ -1,7 +1,8 @@
 using System;
 using System.IO;
 using System.Web;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Http;
+using Orchard.Environment;
 using Orchard.Commands;
 using Orchard.Environment.Extensions;
 using Orchard.Packaging.Services;
@@ -12,7 +13,7 @@ namespace Orchard.Packaging.Commands
     [OrchardFeature("PackagingServices")]
     public class PackagingCommands : DefaultOrchardCommandHandler
     {
-        private static readonly string ApplicationPath = HostingEnvironment.MapPath("~/");
+        private static readonly string ApplicationPath = OrchardHostingEnvironment.MapPath("~/");
 
         private readonly IPackageManager _packageManager;
         private readonly INotifier _notifier;

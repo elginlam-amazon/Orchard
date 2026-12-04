@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using System.Xml.Linq;
 using Orchard.Core.XmlRpc;
 using Orchard.Core.XmlRpc.Models;
@@ -10,6 +10,7 @@ using Orchard.Localization;
 using Orchard.Mvc.Extensions;
 using Orchard.Security;
 
+using Orchard.Mvc;
 namespace Orchard.Media.Services
 {
     public class XmlRpcHandler : IXmlRpcHandler
@@ -43,7 +44,7 @@ namespace Orchard.Media.Services
 
         public void Process(XmlRpcContext context)
         {
-            var urlHelper = new UrlHelper(context.ControllerContext.RequestContext, _routeCollection);
+            var urlHelper = ViewContextFactory.CreateUrlHelper(context.ControllerContext);
 
             if (context.Request.MethodName == "metaWeblog.newMediaObject")
             {
@@ -60,7 +61,7 @@ namespace Orchard.Media.Services
             string userName,
             string password,
             XRpcStruct file,
-            UrlHelper url)
+            IUrlHelper url)
         {
 
             List<LocalizedString> validationErrors;

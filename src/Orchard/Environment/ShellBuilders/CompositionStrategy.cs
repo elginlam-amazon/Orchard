@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Http.Controllers;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Autofac.Core;
 using Orchard.ContentManagement;
 using Orchard.ContentManagement.Records;
@@ -200,12 +199,15 @@ namespace Orchard.Environment.ShellBuilders
 
         private static bool IsController(Type type)
         {
-            return typeof(IController).IsAssignableFrom(type);
+            // MVC controllers (including the ones rendering views).
+            return typeof(Microsoft.AspNetCore.Mvc.Controller).IsAssignableFrom(type);
         }
 
         private static bool IsHttpController(Type type)
         {
-            return typeof(IHttpController).IsAssignableFrom(type);
+            // API controllers (former Web API controllers) derive from ControllerBase without view support.
+            return typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(type)
+                && !typeof(Microsoft.AspNetCore.Mvc.Controller).IsAssignableFrom(type);
         }
 
         private static ControllerBlueprint BuildController(Type type, Feature feature)

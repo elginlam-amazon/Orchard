@@ -1,4 +1,3 @@
-using System.Web.Hosting;
 
 namespace Orchard.Environment.Extensions.Helpers
 {
@@ -6,9 +5,9 @@ namespace Orchard.Environment.Extensions.Helpers
     {
         public static string GetPhysicalPath(string path)
         {
-            if (path.StartsWith("~") && HostingEnvironment.IsHosted)
+            if (path.StartsWith("~") && OrchardHostingEnvironment.IsHosted)
             {
-                return HostingEnvironment.MapPath(path);
+                return OrchardHostingEnvironment.MapPath(path);
             }
             return path;
         }

@@ -1,4 +1,5 @@
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Autofac;
 using NUnit.Framework;
 using Orchard.Tokens.Implementation;

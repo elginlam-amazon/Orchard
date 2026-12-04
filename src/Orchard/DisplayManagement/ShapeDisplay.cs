@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Orchard.DisplayManagement.Implementation;
 using Orchard.DisplayManagement.Shapes;
+using Orchard.Mvc;
 
 namespace Orchard.DisplayManagement
 {
@@ -12,19 +12,16 @@ namespace Orchard.DisplayManagement
     {
         private readonly IDisplayHelperFactory _displayHelperFactory;
         private readonly IWorkContextAccessor _workContextAccessor;
-        private readonly HttpContextBase _httpContextBase;
-        private readonly RequestContext _requestContext;
+        private readonly ActionContext _actionContext;
 
         public ShapeDisplay(
             IDisplayHelperFactory displayHelperFactory,
             IWorkContextAccessor workContextAccessor,
-            HttpContextBase httpContextBase,
-            RequestContext requestContext)
+            ActionContext actionContext)
         {
             _displayHelperFactory = displayHelperFactory;
             _workContextAccessor = workContextAccessor;
-            _httpContextBase = httpContextBase;
-            _requestContext = requestContext;
+            _actionContext = actionContext;
         }
 
         public string Display(Shape shape)
@@ -34,15 +31,11 @@ namespace Orchard.DisplayManagement
 
         public string Display(object shape)
         {
-            var viewContext = new ViewContext
-            {
-                HttpContext = _httpContextBase,
-                RequestContext = _requestContext
-            };
-            viewContext.RouteData.DataTokens["IWorkContextAccessor"] = _workContextAccessor;
-            var display = _displayHelperFactory.CreateHelper(viewContext, new ViewDataContainer());
+            var viewContext = ViewContextFactory.Create(_actionContext);
+            viewContext.RouteData.DataTokens[WorkContextExtensions.WorkContextAccessorKey] = _workContextAccessor;
+            var display = _displayHelperFactory.CreateHelper(viewContext, new ViewDataContainer(viewContext.ViewData));
 
-            return ((DisplayHelper)display).ShapeExecute(shape).ToString();
+            return ((DisplayHelper)display).ShapeExecute(shape).ToHtmlString();
         }
 
         public IEnumerable<string> Display(IEnumerable<object> shapes)
@@ -54,9 +47,9 @@ namespace Orchard.DisplayManagement
         {
             public ViewDataDictionary ViewData { get; set; }
 
-            public ViewDataContainer()
+            public ViewDataContainer(ViewDataDictionary viewData)
             {
-                ViewData = new ViewDataDictionary();
+                ViewData = viewData;
             }
         }
     }

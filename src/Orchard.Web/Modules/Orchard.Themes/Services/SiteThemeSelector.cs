@@ -1,4 +1,5 @@
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 
 namespace Orchard.Themes.Services
 {
@@ -11,7 +12,7 @@ namespace Orchard.Themes.Services
             _siteThemeService = siteThemeService;
         }
 
-        public ThemeSelectorResult GetTheme(RequestContext context)
+        public ThemeSelectorResult GetTheme(ActionContext context)
         {
             string currentThemeName = _siteThemeService.GetCurrentThemeName();
             return string.IsNullOrEmpty(currentThemeName) ? null : new ThemeSelectorResult { Priority = -5, ThemeName = currentThemeName };

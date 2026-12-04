@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.Remoting;
-using System.Runtime.Remoting.Messaging;
-using System.Web;
+using System.Threading;
+using Microsoft.AspNetCore.Http;
 using Autofac;
 using Orchard.Logging;
 using Orchard.Mvc;
 using Orchard.Mvc.Extensions;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.Environment
 {
     public class WorkContextAccessor : ILogicalWorkContextAccessor
@@ -18,7 +18,8 @@ namespace Orchard.Environment
         // a different symbolic key is used for each tenant.
         // this guarantees the correct accessor is being resolved.
         readonly object _workContextKey = new object();
-        private readonly string _workContextSlot;
+        // Logical (async flowing) storage of the work context for background work, replacing CallContext.LogicalSetData.
+        private readonly AsyncLocal<WorkContextHolder> _logicalContext = new AsyncLocal<WorkContextHolder>();
 
         public WorkContextAccessor(
             IHttpContextAccessor httpContextAccessor,
@@ -26,10 +27,9 @@ namespace Orchard.Environment
         {
             _httpContextAccessor = httpContextAccessor;
             _lifetimeScope = lifetimeScope;
-            _workContextSlot = "WorkContext." + Guid.NewGuid().ToString("n");
         }
 
-        public WorkContext GetContext(HttpContextBase httpContext)
+        public WorkContext GetContext(HttpContext httpContext)
         {
             if (!httpContext.IsBackgroundContext())
                 return httpContext.Items[_workContextKey] as WorkContext;
@@ -45,11 +45,10 @@ namespace Orchard.Environment
 
         public WorkContext GetLogicalContext()
         {
-            var context = CallContext.LogicalGetData(_workContextSlot) as ObjectHandle;
-            return context != null ? context.Unwrap() as WorkContext : null;
+            return _logicalContext.Value?.WorkContext;
         }
 
-        public IWorkContextScope CreateWorkContextScope(HttpContextBase httpContext)
+        public IWorkContextScope CreateWorkContextScope(HttpContext httpContext)
         {
             var workLifetime = _lifetimeScope.BeginLifetimeScope("work");
 
@@ -59,7 +58,7 @@ namespace Orchard.Environment
             if (!httpContext.IsBackgroundContext())
                 return new HttpContextScopeImplementation(events, workLifetime, httpContext, _workContextKey);
 
-            return new CallContextScopeImplementation(events, workLifetime, _workContextSlot);
+            return new CallContextScopeImplementation(events, workLifetime, _logicalContext);
         }
 
         public IWorkContextScope CreateWorkContextScope()
@@ -68,11 +67,16 @@ namespace Orchard.Environment
             return CreateWorkContextScope(httpContext);
         }
 
+        class WorkContextHolder
+        {
+            public WorkContext WorkContext;
+        }
+
         class HttpContextScopeImplementation : IWorkContextScope
         {
             readonly Action _disposer;
 
-            public HttpContextScopeImplementation(IEnumerable<IWorkContextEvents> events, ILifetimeScope lifetimeScope, HttpContextBase httpContext, object workContextKey)
+            public HttpContextScopeImplementation(IEnumerable<IWorkContextEvents> events, ILifetimeScope lifetimeScope, HttpContext httpContext, object workContextKey)
             {
                 WorkContext = lifetimeScope.Resolve<WorkContext>();
                 httpContext.Items[workContextKey] = WorkContext;
@@ -107,21 +111,23 @@ namespace Orchard.Environment
         {
             readonly Action _disposer;
 
-            public CallContextScopeImplementation(IEnumerable<IWorkContextEvents> events, ILifetimeScope lifetimeScope, string workContextSlot)
+            public CallContextScopeImplementation(IEnumerable<IWorkContextEvents> events, ILifetimeScope lifetimeScope, AsyncLocal<WorkContextHolder> logicalContext)
             {
-
-                CallContext.LogicalSetData(workContextSlot, null);
+                logicalContext.Value = null;
 
                 WorkContext = lifetimeScope.Resolve<WorkContext>();
-                var httpContext = lifetimeScope.Resolve<HttpContextBase>();
+                var httpContext = lifetimeScope.Resolve<HttpContext>();
                 WorkContext.HttpContext = httpContext;
 
-                CallContext.LogicalSetData(workContextSlot, new ObjectHandle(WorkContext));
+                var holder = new WorkContextHolder { WorkContext = WorkContext };
+                logicalContext.Value = holder;
 
                 _disposer = () =>
                 {
                     events.Invoke(e => e.Finished(), NullLogger.Instance);
-                    CallContext.FreeNamedDataSlot(workContextSlot);
+                    // Clearing the holder also hides the context from execution contexts that captured it.
+                    holder.WorkContext = null;
+                    logicalContext.Value = null;
                     lifetimeScope.Dispose();
                 };
             }

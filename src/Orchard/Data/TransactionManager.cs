@@ -1,5 +1,6 @@
 using System.Data;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using NHibernate;
 using Orchard.Mvc.Filters;
 
@@ -15,6 +16,9 @@ namespace Orchard.Data
         ISession GetSession();
     }
 
+    /// <summary>
+    /// Cancels the current transaction when an action throws. Applies to MVC and API controllers alike.
+    /// </summary>
     public class TransactionFilter : FilterProvider, IExceptionFilter
     {
         private readonly ITransactionManager _transactionManager;
@@ -25,21 +29,6 @@ namespace Orchard.Data
         }
 
         public void OnException(ExceptionContext filterContext)
-        {
-            _transactionManager.Cancel();
-        }
-    }
-
-    public class WebApiTransactionFilter : System.Web.Http.Filters.ExceptionFilterAttribute, WebApi.Filters.IApiFilterProvider
-    {
-        private readonly ITransactionManager _transactionManager;
-
-        public WebApiTransactionFilter(ITransactionManager transactionManager)
-        {
-            _transactionManager = transactionManager;
-        }
-
-        public override void OnException(System.Web.Http.Filters.HttpActionExecutedContext actionExecutedContext)
         {
             _transactionManager.Cancel();
         }

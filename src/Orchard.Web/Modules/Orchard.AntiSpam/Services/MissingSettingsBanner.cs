@@ -1,11 +1,13 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Orchard.AntiSpam.Models;
 using Orchard.ContentManagement;
 using Orchard.Localization;
 using Orchard.UI.Admin.Notification;
 using Orchard.UI.Notify;
 
+using Orchard.Mvc;
 namespace Orchard.AntiSpam.Services
 {
     public class MissingSettingsBanner : INotificationProvider
@@ -27,7 +29,7 @@ namespace Orchard.AntiSpam.Services
 
             if (RecaptchaSettings.PublicKey == null || RecaptchaSettings.PrivateKey == null)
             {
-                var urlHelper = new UrlHelper(workContext.HttpContext.Request.RequestContext);
+                var urlHelper = ViewContextFactory.CreateUrlHelper(workContext.HttpContext.ToActionContext());
                 var url = urlHelper.Action("Spam", "Admin", new { Area = "Settings" });
                 yield return new NotifyEntry { Message = T("The <a href=\"{0}\">ReCaptcha settings</a> need to be configured.", url), Type = NotifyType.Warning };
             }

@@ -1,5 +1,6 @@
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Orchard.DisplayManagement;
 using Orchard.Mvc.Filters;
 
@@ -23,15 +24,15 @@ namespace Orchard.UI.Admin.Notification
 
         public void OnResultExecuting(ResultExecutingContext filterContext)
         {
-            if (!AdminFilter.IsApplied(filterContext.RequestContext))
+            if (!AdminFilter.IsApplied(filterContext))
                 return;
 
             // if it's not a view result, a redirect for example
-            if (!(filterContext.Result is ViewResultBase))
+            if (!(filterContext.Result is ViewResult or PartialViewResult))
                 return;
 
             // if it's a child action, a partial view for example
-            if (filterContext.IsChildAction)
+            if (false)
                 return;
 
 

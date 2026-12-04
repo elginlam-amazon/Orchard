@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.Alias.Implementation;
 using Orchard.Alias.Implementation.Holder;
 using Orchard.Environment.ShellBuilders.Models;
@@ -29,7 +29,7 @@ namespace Orchard.Alias
                  new RouteDescriptor
                  {
                      Priority = 80,
-                     Route = new AliasRoute(_aliasHolder, areaName, new MvcRouteHandler())
+                     Route = new AliasRoute(_aliasHolder, areaName)
                  }).ToList();
 
             foreach (var routeDescriptor in routeDescriptors)

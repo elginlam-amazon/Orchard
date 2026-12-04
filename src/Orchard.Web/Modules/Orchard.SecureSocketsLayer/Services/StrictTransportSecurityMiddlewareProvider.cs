@@ -4,7 +4,7 @@ using Orchard.ContentManagement;
 using Orchard.Logging;
 using Orchard.Owin;
 using Orchard.SecureSocketsLayer.Models;
-using Owin;
+using Microsoft.AspNetCore.Builder;
 
 namespace Orchard.SecureSocketsLayer.Services
 {
@@ -53,10 +53,10 @@ namespace Orchard.SecureSocketsLayer.Services
                                 if (sslSettings.StrictTransportSecurityPreload) {
                                     responseValue += "; preload";
                                 }
-                                context.Response.Headers.Append("Strict-Transport-Security", responseValue);
+                                context.Response.Headers["Strict-Transport-Security"] = responseValue;
                             }
 
-                            await next.Invoke();
+                            await next();
                         })
                 }
             };

@@ -1,18 +1,15 @@
-using System.Configuration;
-using Microsoft.Azure;
-
+using Orchard.Environment.Configuration;
 namespace Orchard.Azure.Services.Environment.Configuration
 {
 
     /// <summary>
     /// Provides a default <c>IPlatformConfigurationAccessor</c> implementation that reads configuration settings
-    /// from cloud service role configuration, app settings and connection strings.
+    /// from app settings and connection strings.
     /// </summary>
     /// <remarks>
-    /// Settings are read first using the <c>CloudConfigurationManager</c> class, which looks first in cloud service role
-    /// configuration if running in a Microsoft Azure Cloud Service and secondly in app settings (either in Web.config or in
-    /// Microsoft Azure Web Site app settings configuration). If the setting is not found using CloudConfigurationManager
-    /// then connection strings (either in Web.config or in Microsoft Azure Web Site connection strings configuration) is
+    /// Settings are read first from the app settings (the "AppSettings" configuration section, which includes the
+    /// Microsoft Azure App Service app settings exposed as environment variables). If the setting is not found there
+    /// then connection strings (the "ConnectionStrings" configuration section or Azure App Service connection strings) is
     /// checked. Both the tenant-specific name and the tenant-neutral name are checked within each configuration source
     /// before proceeding to the next one.
     /// </remarks>
@@ -24,11 +21,11 @@ namespace Orchard.Azure.Services.Environment.Configuration
             var tenantName = string.Format("{0}:{1}{2}", tenant, namePrefix, name);
             var fallbackName = string.Format("{0}{1}", namePrefix, name);
 
-            var cloudConfigurationValue = CloudConfigurationManager.GetSetting(tenantName) ?? CloudConfigurationManager.GetSetting(fallbackName);
+            var cloudConfigurationValue = OrchardConfiguration.GetAppSetting(tenantName) ?? OrchardConfiguration.GetAppSetting(fallbackName);
             if (!string.IsNullOrEmpty(cloudConfigurationValue))
                 return cloudConfigurationValue;
 
-            var connectionStringValue = ConfigurationManager.ConnectionStrings[tenantName] ?? ConfigurationManager.ConnectionStrings[fallbackName];
+            var connectionStringValue = OrchardConfiguration.GetConnectionStringSettings(tenantName) ?? OrchardConfiguration.GetConnectionStringSettings(fallbackName);
             if (connectionStringValue != null)
                 return connectionStringValue.ConnectionString;
 

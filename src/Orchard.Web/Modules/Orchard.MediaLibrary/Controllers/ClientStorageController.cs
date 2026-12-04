@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Orchard.ContentManagement;
 using Orchard.ContentManagement.Handlers;
 using Orchard.FileSystems.Media;
@@ -45,13 +46,13 @@ namespace Orchard.MediaLibrary.Controllers
         {
             if (!_mediaLibraryService.CheckMediaFolderPermission(Permissions.SelectMediaContent, folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             // Check permission
             if (!_mediaLibraryService.CanManageMediaFolder(folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var viewModel = new ImportMediaViewModel
@@ -64,7 +65,7 @@ namespace Orchard.MediaLibrary.Controllers
             {
                 var replaceMedia = Services.ContentManager.Get<MediaPart>(replaceId.Value);
                 if (replaceMedia == null)
-                    return HttpNotFound();
+                    return NotFound();
 
                 viewModel.Replace = replaceMedia;
             }
@@ -77,23 +78,23 @@ namespace Orchard.MediaLibrary.Controllers
         {
             if (!_mediaLibraryService.CheckMediaFolderPermission(Permissions.ImportMediaContent, folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             // Check permission
             if (!_mediaLibraryService.CanManageMediaFolder(folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var statuses = new List<object>();
             var settings = Services.WorkContext.CurrentSite.As<MediaLibrarySettingsPart>();
 
             // Loop through each file in the request
-            for (int i = 0; i < HttpContext.Request.Files.Count; i++)
+            for (int i = 0; i < HttpContext.Request.Form.Files.Count; i++)
             {
                 // Pointer to file
-                var file = HttpContext.Request.Files[i];
+                var file = HttpContext.Request.Form.Files[i];
                 var filename = Path.GetFileName(file.FileName);
 
                 // if the file has been pasted, provide a default name
@@ -148,24 +149,24 @@ namespace Orchard.MediaLibrary.Controllers
             }
 
             // Return JSON
-            return Json(statuses, JsonRequestBehavior.AllowGet);
+            return Json(statuses);
         }
 
         [HttpPost]
         public ActionResult Replace(int replaceId, string type)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageOwnMedia))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var replaceMedia = Services.ContentManager.Get<MediaPart>(replaceId);
             if (replaceMedia == null)
-                return HttpNotFound();
+                return NotFound();
 
             // Check permission
             if (!(_mediaLibraryService.CheckMediaFolderPermission(Permissions.EditMediaContent, replaceMedia.FolderPath) && _mediaLibraryService.CheckMediaFolderPermission(Permissions.ImportMediaContent, replaceMedia.FolderPath))
                 && !_mediaLibraryService.CanManageMediaFolder(replaceMedia.FolderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var statuses = new List<object>();
@@ -173,10 +174,10 @@ namespace Orchard.MediaLibrary.Controllers
             var settings = Services.WorkContext.CurrentSite.As<MediaLibrarySettingsPart>();
 
             // Loop through each file in the request
-            for (int i = 0; i < HttpContext.Request.Files.Count; i++)
+            for (int i = 0; i < HttpContext.Request.Form.Files.Count; i++)
             {
                 // Pointer to file
-                var file = HttpContext.Request.Files[i];
+                var file = HttpContext.Request.Form.Files[i];
                 var filename = Path.GetFileName(file.FileName);
 
                 // if the file has been pasted, provide a default name
@@ -264,7 +265,7 @@ namespace Orchard.MediaLibrary.Controllers
                 }
             }
 
-            return Json(statuses, JsonRequestBehavior.AllowGet);
+            return Json(statuses);
         }
     }
 }

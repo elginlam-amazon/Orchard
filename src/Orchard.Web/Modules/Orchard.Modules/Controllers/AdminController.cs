@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.Data.Migration;
 using Orchard.DisplayManagement;
 using Orchard.Environment.Configuration;
@@ -66,7 +67,7 @@ namespace Orchard.Modules.Controllers
         public ActionResult Index(ModulesIndexOptions options, PagerParameters pagerParameters)
         {
             if (!Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not allowed to manage modules")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             Pager pager = new Pager(Services.WorkContext.CurrentSite, pagerParameters);
 
@@ -95,7 +96,7 @@ namespace Orchard.Modules.Controllers
 
                 if (_extensionDisplayEventHandler != null)
                 {
-                    foreach (string notification in _extensionDisplayEventHandler.Displaying(moduleEntry.Descriptor, ControllerContext.RequestContext))
+                    foreach (string notification in _extensionDisplayEventHandler.Displaying(moduleEntry.Descriptor, ControllerContext))
                     {
                         moduleEntry.Notifications.Add(notification);
                     }
@@ -115,7 +116,7 @@ namespace Orchard.Modules.Controllers
         public ActionResult Features()
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageFeatures, T("Not allowed to manage features")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var featuresThatNeedUpdate = _dataMigrationManager.GetFeaturesThatNeedUpdate();
 
@@ -144,7 +145,7 @@ namespace Orchard.Modules.Controllers
         {
 
             if (!Services.Authorizer.Authorize(Permissions.ManageFeatures, T("Not allowed to manage features")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             if (featureIds == null || !featureIds.Any())
             {

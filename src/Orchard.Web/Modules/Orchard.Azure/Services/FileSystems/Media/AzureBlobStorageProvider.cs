@@ -1,7 +1,9 @@
+using Orchard.Utility.Extensions;
 using System;
 using System.IO;
 using System.Linq;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Azure.Services.Environment.Configuration;
 using Orchard.Environment.Configuration;
 using Orchard.Environment.Extensions;
@@ -117,7 +119,7 @@ namespace Orchard.Azure.Services.FileSystems.Media
                     var originalFullPath = publicUrl.Substring(0, publicUrl.Length - filenameWithExtension.Length);
                     // This identifies the child folder of the specific Profile Media folder,
                     // containing the files generated from the same path.
-                    var pathHash = originalFullPath.GetHashCode().ToString("x").ToLowerInvariant();
+                    var pathHash = originalFullPath.GetStableHashCode().ToString("x").ToLowerInvariant();
 
                     string fullPath, fullName;
                     // Checking each Media Profile's folder.

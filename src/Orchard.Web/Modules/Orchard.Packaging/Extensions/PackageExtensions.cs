@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using NuGet;
+using Orchard.Packaging.Services;
 using Orchard.Environment.Extensions.Folders;
 using Orchard.Environment.Extensions.Models;
 using Orchard.Packaging.Models;
@@ -48,6 +48,14 @@ namespace Orchard.Packaging.Extensions
         private static string ExtensionFolder(bool isTheme)
         {
             return isTheme ? "Themes" : "Modules";
+        }
+
+        /// <summary>
+        /// Returns the id of the extension contained by a package (the package id without the extension type prefix).
+        /// </summary>
+        public static string ExtensionId(string packageId)
+        {
+            return ExtensionId(IsTheme(packageId), packageId);
         }
 
         private static string ExtensionId(bool isTheme, string packageId)

@@ -1,11 +1,12 @@
 using System.IO;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Localization;
 using Orchard.Logging;
 using Orchard.Mvc;
 using Orchard.Mvc.Extensions;
 using Orchard.Services;
 
+using IHttpContextAccessor = Orchard.Mvc.IHttpContextAccessor;
 namespace Orchard.Environment
 {
     public class DefaultHostEnvironment : HostEnvironment
@@ -29,7 +30,10 @@ namespace Orchard.Environment
 
         public override void RestartAppDomain()
         {
+            // The marker files are kept for the hosts (e.g. IIS) and the tools monitoring them,
+            // the application itself is stopped so that the process manager restarts it.
             bool success = TryWriteBinFolder() || TryWriteWebConfig();
+            OrchardHostingEnvironment.InitiateShutdown();
 
             if (!success)
             {
@@ -49,15 +53,14 @@ namespace Orchard.Environment
             if (!httpContext.IsBackgroundContext())
             {
                 // Don't redirect posts...
-                if (httpContext.Request.RequestType == "GET")
+                if (HttpMethods.IsGet(httpContext.Request.Method))
                 {
-                    httpContext.Response.Redirect(HttpContext.Current.Request.RawUrl, true /*endResponse*/);
+                    httpContext.Response.Redirect(httpContext.Request.GetRawUrl());
                 }
                 else
                 {
                     httpContext.Response.ContentType = "text/html";
-                    httpContext.Response.WriteFile(RefreshHtmlPath);
-                    httpContext.Response.End();
+                    httpContext.Response.SendFileAsync(MapPath(RefreshHtmlPath)).GetAwaiter().GetResult();
                 }
             }
         }

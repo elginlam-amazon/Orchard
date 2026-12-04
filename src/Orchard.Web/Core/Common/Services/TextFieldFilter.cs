@@ -1,5 +1,6 @@
 using System;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Services;
 using Orchard.Utility.Extensions;
 

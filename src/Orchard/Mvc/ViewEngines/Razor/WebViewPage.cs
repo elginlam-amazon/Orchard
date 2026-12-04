@@ -1,29 +1,38 @@
 using System;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Orchard.ContentManagement;
 using Orchard.DisplayManagement;
 using Orchard.DisplayManagement.Shapes;
 using Orchard.Environment.Configuration;
 using Orchard.Localization;
-using Orchard.Mvc.Html;
 using Orchard.Mvc.Spooling;
 using Orchard.Security;
 using Orchard.Security.Permissions;
 using Orchard.UI.Resources;
 
+using Orchard.Mvc;
 namespace Orchard.Mvc.ViewEngines.Razor
 {
-
-    public abstract class WebViewPage<TModel> : System.Web.Mvc.WebViewPage<TModel>, IOrchardViewPage
+    /// <summary>
+    /// Base class of the Orchard Razor views, providing the Orchard helpers (T, Display, New, Layout, Script, Style...).
+    /// </summary>
+    public abstract class WebViewPage<TModel> : RazorPage<TModel>, IOrchardViewPage, IViewDataContainer
     {
         private ScriptRegister _scriptRegister;
         private ResourceRegister _stylesheetRegister;
         private Localizer _localizer = NullLocalizer.Instance;
         private object _display;
-        private object _layout;
+        private WorkContext _workContext;
+
+        ViewDataDictionary IViewDataContainer.ViewData
+        {
+            get { return ViewData; }
+            set { throw new NotSupportedException("The view data of a Razor view cannot be replaced."); }
+        }
 
         public Localizer T
         {
@@ -67,10 +76,21 @@ namespace Orchard.Mvc.ViewEngines.Razor
             }
         }
 
-        public dynamic Display => _display;
+        /// <summary>
+        /// The application relative path of the view, used as the localization scope.
+        /// </summary>
+        public string VirtualPath => string.IsNullOrEmpty(Path) || Path.StartsWith("~") ? Path : "~" + Path;
+
+        public dynamic Display => _display ?? (_display = DisplayHelperFactory.CreateHelper(ViewContext, this));
+
         // review: (heskew) is it going to be a problem?
-        public new dynamic Layout => _layout;
-        public WorkContext WorkContext { get; set; }
+        public new dynamic Layout => WorkContext.Layout;
+
+        public WorkContext WorkContext
+        {
+            get { return _workContext ?? (_workContext = ViewContext.GetWorkContext()); }
+            set { _workContext = value; }
+        }
 
         public dynamic New => ShapeFactory;
 
@@ -99,7 +119,7 @@ namespace Orchard.Mvc.ViewEngines.Razor
             get
             {
                 return _scriptRegister ??
-                    (_scriptRegister = new WebViewScriptRegister(this, Html.ViewDataContainer, ResourceManager));
+                    (_scriptRegister = new WebViewScriptRegister(this, this, ResourceManager));
             }
         }
 
@@ -111,7 +131,7 @@ namespace Orchard.Mvc.ViewEngines.Razor
             get
             {
                 return _stylesheetRegister ??
-                    (_stylesheetRegister = new ResourceRegister(Html.ViewDataContainer, ResourceManager, "stylesheet"));
+                    (_stylesheetRegister = new ResourceRegister(this, ResourceManager, "stylesheet"));
             }
         }
 
@@ -154,16 +174,6 @@ namespace Orchard.Mvc.ViewEngines.Razor
             ResourceManager.AppendMeta(meta, contentSeparator);
         }
 
-        public override void InitHelpers()
-        {
-            base.InitHelpers();
-
-            WorkContext = ViewContext.GetWorkContext();
-
-            _display = DisplayHelperFactory.CreateHelper(ViewContext, this);
-            _layout = WorkContext.Layout;
-        }
-
         public bool AuthorizedFor(Permission permission)
         {
             return Authorizer.Authorize(permission);
@@ -181,10 +191,10 @@ namespace Orchard.Mvc.ViewEngines.Razor
 
         public OrchardTagBuilder Tag(dynamic shape, string tagName)
         {
-            return Html.GetWorkContext().Resolve<ITagBuilderFactory>().Create(shape, tagName);
+            return WorkContext.Resolve<ITagBuilderFactory>().Create(shape, tagName);
         }
 
-        public IHtmlString DisplayChildren(dynamic shape)
+        public IHtmlContent DisplayChildren(dynamic shape)
         {
             var writer = new HtmlStringWriter();
             foreach (var item in shape)
@@ -195,7 +205,7 @@ namespace Orchard.Mvc.ViewEngines.Razor
         }
 
         private string _tenantPrefix;
-        public override string Href(string path, params object[] pathParts)
+        public override string Href(string path)
         {
             if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -212,13 +222,13 @@ namespace Orchard.Mvc.ViewEngines.Razor
                 && path.StartsWith("~/")
                 && !CommonLocations.Any(gpp => path.StartsWith(gpp, StringComparison.OrdinalIgnoreCase)))
             {
-                return base.Href("~/" + _tenantPrefix + path.Substring(1), pathParts);
+                return base.Href("~/" + _tenantPrefix + path.Substring(1));
             }
 
-            return base.Href(path, pathParts);
+            return base.Href(path);
         }
 
-        public IDisposable Capture(Action<IHtmlString> callback)
+        public IDisposable Capture(Action<IHtmlContent> callback)
         {
             return new CaptureScope(this, callback);
         }
@@ -230,28 +240,28 @@ namespace Orchard.Mvc.ViewEngines.Razor
 
         class CaptureScope : IDisposable
         {
-            readonly WebPageBase _viewPage;
-            readonly Action<IHtmlString> _callback;
+            readonly WebViewPage<TModel> _viewPage;
+            readonly Action<IHtmlContent> _callback;
 
-            public CaptureScope(WebPageBase viewPage, Action<IHtmlString> callback)
+            public CaptureScope(WebViewPage<TModel> viewPage, Action<IHtmlContent> callback)
             {
                 _viewPage = viewPage;
                 _callback = callback;
-                _viewPage.OutputStack.Push(new HtmlStringWriter());
+                _viewPage.PushWriter(new HtmlStringWriter());
             }
 
             void IDisposable.Dispose()
             {
-                var writer = (HtmlStringWriter)_viewPage.OutputStack.Pop();
+                var writer = (HtmlStringWriter)_viewPage.PopWriter();
                 _callback(writer);
             }
         }
 
         class WebViewScriptRegister : ScriptRegister
         {
-            private readonly WebPageBase _viewPage;
+            private readonly WebViewPage<TModel> _viewPage;
 
-            public WebViewScriptRegister(WebPageBase viewPage, IViewDataContainer container, IResourceManager resourceManager)
+            public WebViewScriptRegister(WebViewPage<TModel> viewPage, IViewDataContainer container, IResourceManager resourceManager)
                 : base(container, resourceManager)
             {
                 _viewPage = viewPage;

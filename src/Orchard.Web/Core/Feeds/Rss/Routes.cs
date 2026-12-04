@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Core.Feeds.Rss
@@ -12,7 +12,7 @@ namespace Orchard.Core.Feeds.Rss
             var routeDescriptor = new RouteDescriptor
             {
                 Priority = -5,
-                Route = new Route(
+                Route = new MvcRoute(
                     "rss",
                     new RouteValueDictionary {
                         {"area", "Feeds"},
@@ -23,8 +23,7 @@ namespace Orchard.Core.Feeds.Rss
                     new RouteValueDictionary(),
                     new RouteValueDictionary {
                         {"area", "Feeds"}
-                    },
-                    new MvcRouteHandler())
+                    })
             };
 
             routes.Add(routeDescriptor);

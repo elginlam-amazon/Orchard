@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using System.Xml.Linq;
 
 namespace Orchard.MediaLibrary.Services

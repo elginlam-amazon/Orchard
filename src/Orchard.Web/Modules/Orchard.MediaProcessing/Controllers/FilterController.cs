@@ -2,7 +2,8 @@ using System;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.Caching;
 using Orchard.Data;
 using Orchard.DisplayManagement;
@@ -16,9 +17,10 @@ using Orchard.UI.Admin;
 using Orchard.UI.Notify;
 using FormParametersHelper = Orchard.Forms.Services.FormParametersHelper;
 
+using Microsoft.AspNetCore.Http;
 namespace Orchard.MediaProcessing.Controllers
 {
-    [ValidateInput(false), Admin]
+    [Admin]
     public class FilterController : Controller
     {
         public FilterController(
@@ -51,7 +53,7 @@ namespace Orchard.MediaProcessing.Controllers
         public ActionResult Add(int id)
         {
             if (!Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not authorized to manage image profiles")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var viewModel = new FilterAddViewModel { Id = id, Filters = _processingManager.DescribeFilters() };
             return View(viewModel);
@@ -60,12 +62,12 @@ namespace Orchard.MediaProcessing.Controllers
         public ActionResult Delete(int id, int filterId)
         {
             if (!Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not authorized to manage image profiles")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var filter = _filterRepository.Get(filterId);
             if (filter == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             filter.ImageProfilePartRecord.Filters.Remove(filter);
@@ -81,13 +83,13 @@ namespace Orchard.MediaProcessing.Controllers
         public ActionResult Edit(int id, string category, string type, int filterId = -1)
         {
             if (!Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not authorized to manage image profiles")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var filter = _processingManager.DescribeFilters().SelectMany(x => x.Descriptors).FirstOrDefault(x => x.Category == category && x.Type == type);
 
             if (filter == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             // build the form, and let external components alter it
@@ -113,14 +115,14 @@ namespace Orchard.MediaProcessing.Controllers
         }
 
         [HttpPost, ActionName("Edit")]
-        public ActionResult EditPost(int id, string category, string type, [DefaultValue(-1)] int filterId, FormCollection formCollection)
+        public ActionResult EditPost(int id, string category, string type, [DefaultValue(-1)] int filterId, IFormCollection formCollection)
         {
             var profile = _profileService.GetImageProfile(id);
 
             var filter = _processingManager.DescribeFilters().SelectMany(x => x.Descriptors).FirstOrDefault(x => x.Category == category && x.Type == type);
 
             var model = new FilterEditViewModel();
-            TryUpdateModel(model);
+            this.TryUpdateModel(model);
 
             // validating form values
             _formManager.Validate(new ValidatingContext { FormName = filter.Form, ModelState = ModelState, ValueProvider = ValueProvider });
@@ -141,7 +143,7 @@ namespace Orchard.MediaProcessing.Controllers
                     profile.Filters.Add(filterRecord);
                 }
 
-                var dictionary = formCollection.AllKeys.ToDictionary(key => key, formCollection.Get);
+                var dictionary = formCollection.Keys.ToDictionary(key => key, formCollection.Get);
 
                 // save form parameters
                 filterRecord.State = FormParametersHelper.ToString(dictionary);

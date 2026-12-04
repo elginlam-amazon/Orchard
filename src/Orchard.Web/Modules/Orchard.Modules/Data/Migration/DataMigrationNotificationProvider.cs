@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Http;
 using Orchard.Data.Migration;
 using Orchard.Environment.Extensions;
 using Orchard.Localization;
@@ -9,6 +10,7 @@ using Orchard.Modules.Extensions;
 using Orchard.UI.Admin.Notification;
 using Orchard.UI.Notify;
 
+using Orchard.Mvc;
 namespace Orchard.Modules.Data.Migration
 {
     /// <summary>
@@ -38,7 +40,7 @@ namespace Orchard.Modules.Data.Migration
 
             if (features.Any())
             {
-                UrlHelper urlHelper = new UrlHelper(_workContext.HttpContext.Request.RequestContext);
+                IUrlHelper urlHelper = ViewContextFactory.CreateUrlHelper(_workContext.HttpContext.ToActionContext());
 
                 yield return new NotifyEntry
                 {

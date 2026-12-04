@@ -1,9 +1,10 @@
 using System;
 using System.Configuration;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using Glimpse.Core.Extensibility;
 
+using Orchard.Environment.Configuration;
 namespace Orchard.Glimpse.GlimpseExtensions
 {
     public class WhitelistedIpAddressesSecurityPolicy : IRuntimePolicy
@@ -11,15 +12,15 @@ namespace Orchard.Glimpse.GlimpseExtensions
         public RuntimePolicy Execute(IRuntimePolicyContext policyContext)
         {
             var request = HttpContext.Current.Request;
-            var whitelistedIpAddressesValue = ConfigurationManager.AppSettings["Orchard.Glimpse:WhitelistedIpAddresses"] ?? string.Empty;
+            var whitelistedIpAddressesValue = OrchardConfiguration.GetAppSetting("Orchard.Glimpse:WhitelistedIpAddresses") ?? string.Empty;
             var whitelistedIpAddresses = whitelistedIpAddressesValue.Split(new[] { ";" }, StringSplitOptions.RemoveEmptyEntries);
 
-            if (request.IsLocal || !whitelistedIpAddresses.Any())
+            if (request.IsLocal() || !whitelistedIpAddresses.Any())
             {
                 return RuntimePolicy.On;
             }
 
-            return whitelistedIpAddresses.Contains(request.UserHostAddress) ? RuntimePolicy.On : RuntimePolicy.Off;
+            return whitelistedIpAddresses.Contains(request.GetUserHostAddress()) ? RuntimePolicy.On : RuntimePolicy.Off;
         }
 
         public RuntimeEvent ExecuteOn => RuntimeEvent.EndRequest | RuntimeEvent.ExecuteResource;

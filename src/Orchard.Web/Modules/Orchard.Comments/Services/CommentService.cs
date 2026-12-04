@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using System.Xml.Linq;
 using Orchard.Comments.Models;
 using Orchard.Comments.Settings;
@@ -19,6 +20,7 @@ using Orchard.Mvc.Extensions;
 using Orchard.Security;
 using Orchard.Services;
 
+using Orchard.Mvc;
 namespace Orchard.Comments.Services
 {
     public class CommentService : ICommentService
@@ -297,7 +299,7 @@ namespace Orchard.Comments.Services
             var workContext = _orchardServices.WorkContext;
             if (workContext.HttpContext != null)
             {
-                var url = new UrlHelper(workContext.HttpContext.Request.RequestContext);
+                var url = ViewContextFactory.CreateUrlHelper(workContext.HttpContext.ToActionContext());
                 return url.AbsoluteAction(action, "Comment", new { area = "Orchard.Comments", nonce = CreateNonce(part, TimeSpan.FromDays(7)) });
             }
 

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using ImageResizer;
 using Orchard.DisplayManagement;
 using Orchard.Forms.Services;

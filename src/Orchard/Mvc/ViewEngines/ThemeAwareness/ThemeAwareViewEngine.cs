@@ -1,39 +1,40 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
+using Microsoft.Extensions.DependencyInjection;
 using Orchard.Environment.Descriptor.Models;
 using Orchard.Environment.Extensions;
 using Orchard.Environment.Extensions.Models;
 using Orchard.Logging;
+using Orchard.Mvc.Extensions;
 
 namespace Orchard.Mvc.ViewEngines.ThemeAwareness
 {
     public interface IThemeAwareViewEngine : IDependency
     {
-        ViewEngineResult FindPartialView(ControllerContext controllerContext, string partialViewName, bool useCache, bool useDeepPaths);
-        ViewEngineResult FindView(ControllerContext controllerContext, string viewName, string masterName, bool useCache, bool useDeepPaths);
+        ViewEngineResult FindPartialView(ActionContext actionContext, string partialViewName, bool useDeepPaths);
+        ViewEngineResult FindView(ActionContext actionContext, string viewName, bool useDeepPaths);
     }
 
+    /// <summary>
+    /// Locates the views of the current theme, of its base themes and of the enabled modules,
+    /// using the Razor view engine of ASP.NET Core to load them.
+    /// </summary>
     public class ThemeAwareViewEngine : IThemeAwareViewEngine
     {
         private readonly WorkContext _workContext;
-        private readonly IEnumerable<IViewEngineProvider> _viewEngineProviders;
-        private readonly IConfiguredEnginesCache _configuredEnginesCache;
         private readonly IExtensionManager _extensionManager;
         private readonly ShellDescriptor _shellDescriptor;
-        private readonly IViewEngine _nullEngines = new ViewEngineCollectionWrapper(Enumerable.Empty<IViewEngine>());
 
         public ThemeAwareViewEngine(
             WorkContext workContext,
-            IEnumerable<IViewEngineProvider> viewEngineProviders,
-            IConfiguredEnginesCache configuredEnginesCache,
             IExtensionManager extensionManager,
             ShellDescriptor shellDescriptor)
         {
             _workContext = workContext;
-            _viewEngineProviders = viewEngineProviders;
-            _configuredEnginesCache = configuredEnginesCache;
             _extensionManager = extensionManager;
             _shellDescriptor = shellDescriptor;
 
@@ -42,93 +43,104 @@ namespace Orchard.Mvc.ViewEngines.ThemeAwareness
 
         public ILogger Logger { get; set; }
 
-        public ViewEngineResult FindPartialView(ControllerContext controllerContext, string partialViewName, bool useCache, bool useDeepPaths)
+        public ViewEngineResult FindPartialView(ActionContext actionContext, string partialViewName, bool useDeepPaths)
         {
-            var engines = _nullEngines;
-
-            if (partialViewName.StartsWith("/") || partialViewName.StartsWith("~"))
-            {
-                engines = BareEngines();
-            }
-            else if (_workContext.CurrentTheme != null)
-            {
-                engines = useDeepPaths ? DeepEngines(_workContext.CurrentTheme) : ShallowEngines(_workContext.CurrentTheme);
-            }
-
-            return engines.FindPartialView(controllerContext, partialViewName, useCache);
+            return Find(actionContext, partialViewName, isPartial: true, isMainPage: false);
         }
 
-        public ViewEngineResult FindView(ControllerContext controllerContext, string viewName, string masterName, bool useCache, bool useDeepPaths)
+        public ViewEngineResult FindView(ActionContext actionContext, string viewName, bool useDeepPaths)
         {
-            var engines = _nullEngines;
+            return Find(actionContext, viewName, isPartial: false, isMainPage: true);
+        }
 
+        private ViewEngineResult Find(ActionContext actionContext, string viewName, bool isPartial, bool isMainPage)
+        {
+            var razorViewEngine = actionContext.HttpContext.RequestServices?.GetService<IRazorViewEngine>();
+            if (razorViewEngine == null)
+            {
+                return ViewEngineResult.NotFound(viewName, Enumerable.Empty<string>());
+            }
+
+            IEnumerable<string> candidates;
             if (viewName.StartsWith("/") || viewName.StartsWith("~"))
             {
-                engines = BareEngines();
+                candidates = new[] { viewName };
             }
             else if (_workContext.CurrentTheme != null)
             {
-                engines = useDeepPaths ? DeepEngines(_workContext.CurrentTheme) : ShallowEngines(_workContext.CurrentTheme);
+                var controllerName = actionContext.RouteData.Values.TryGetValue("controller", out var controller) ? Convert.ToString(controller) : null;
+                var areaName = actionContext.RouteData.GetAreaName();
+                candidates = GetLocations(_workContext.CurrentTheme, isPartial)
+                    .Where(format => (controllerName != null || !format.Contains("{1}")) && (!string.IsNullOrEmpty(areaName) || !format.Contains("{2}")))
+                    .Select(format => string.Format(format, viewName, controllerName, areaName));
+            }
+            else
+            {
+                candidates = Enumerable.Empty<string>();
             }
 
-            return engines.FindView(controllerContext, viewName, masterName, useCache);
-        }
-
-
-        private IViewEngine BareEngines()
-        {
-            return _configuredEnginesCache.BindBareEngines(() => new ViewEngineCollectionWrapper(_viewEngineProviders.Select(vep => vep.CreateBareViewEngine())));
-        }
-
-        private IViewEngine ShallowEngines(ExtensionDescriptor theme)
-        {
-            //return _configuredEnginesCache.BindShallowEngines(theme.ThemeName, () => new ViewEngineCollectionWrapper(_viewEngineProviders.Select(vep => vep.CreateBareViewEngine())));
-            return DeepEngines(theme);
-        }
-
-        private IViewEngine DeepEngines(ExtensionDescriptor theme)
-        {
-            return _configuredEnginesCache.BindDeepEngines(theme.Id, () =>
+            var searchedLocations = new List<string>();
+            foreach (var candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                // The order for searching for views is:
-                // 1. Current "theme"
-                // 2. Base themes of the current theme (in "base" order)
-                // 3. Active features from modules in dependency order
+                var result = razorViewEngine.GetView(executingFilePath: null, viewPath: candidate, isMainPage: isMainPage);
+                if (result.Success)
+                {
+                    return ViewEngineResult.Found(viewName, result.View);
+                }
 
-                var engines = Enumerable.Empty<IViewEngine>();
-                // 1. current theme
-                engines = engines.Concat(CreateThemeViewEngines(theme));
+                searchedLocations.Add(candidate);
+            }
 
-                // 2. Base themes of the current theme (in "base" order)
-                engines = GetBaseThemes(theme).Aggregate(engines, (current, baseTheme) => current.Concat(CreateThemeViewEngines(baseTheme)));
-
-                // 3. Active features from modules in dependency order
-                var enabledModules = _extensionManager.EnabledFeatures(_shellDescriptor)
-                    .Reverse()  // reverse from (C <= B <= A) to (A => B => C)
-                    .Where(fd => DefaultExtensionTypes.IsModule(fd.Extension.ExtensionType));
-
-                var moduleVirtualPaths = enabledModules
-                    .Select(fd => fd.Extension.VirtualPath)
-                    .Distinct(StringComparer.OrdinalIgnoreCase) // is Distinct guaranty to keep order?
-                    .ToList();
-
-                var moduleLocations = enabledModules
-                    .Select(fd => fd.Extension.Location)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToList();
-
-                var moduleParams = new CreateModulesViewEngineParams { VirtualPaths = moduleVirtualPaths, ExtensionLocations = moduleLocations };
-                engines = engines.Concat(_viewEngineProviders.Select(vep => vep.CreateModulesViewEngine(moduleParams)));
-
-                return new ViewEngineCollectionWrapper(engines);
-            });
+            return ViewEngineResult.NotFound(viewName, searchedLocations);
         }
 
-        private IEnumerable<IViewEngine> CreateThemeViewEngines(ExtensionDescriptor theme)
+        /// <summary>
+        /// Returns the view location formats ({0}: view name, {1}: controller name, {2}: area name).
+        /// The order for searching for views is:
+        /// 1. Current "theme"
+        /// 2. Base themes of the current theme (in "base" order)
+        /// 3. Active features from modules in dependency order
+        /// </summary>
+        private IEnumerable<string> GetLocations(ExtensionDescriptor theme, bool isPartial)
         {
-            var themeLocation = theme.Location + "/" + theme.Id;
-            var themeParams = new CreateThemeViewEngineParams { VirtualPath = themeLocation };
-            return _viewEngineProviders.Select(vep => vep.CreateThemeViewEngine(themeParams));
+            // 1. current theme, 2. base themes. Themes only provide partial views (the layout is a shape).
+            if (isPartial)
+            {
+                foreach (var themeDescriptor in new[] { theme }.Concat(GetBaseThemes(theme)))
+                {
+                    var themeLocation = themeDescriptor.Location + "/" + themeDescriptor.Id;
+                    yield return themeLocation + "/Views/{2}/{1}/{0}.cshtml";
+                    yield return themeLocation + "/Views/{0}.cshtml";
+                    yield return themeLocation + "/Views/{1}/{0}.cshtml";
+                }
+            }
+
+            // 3. Active features from modules in dependency order
+            var enabledModules = _extensionManager.EnabledFeatures(_shellDescriptor)
+                .Reverse()  // reverse from (C <= B <= A) to (A => B => C)
+                .Where(fd => DefaultExtensionTypes.IsModule(fd.Extension.ExtensionType))
+                .ToList();
+
+            var moduleLocations = enabledModules
+                .Select(fd => fd.Extension.Location)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var location in moduleLocations)
+            {
+                yield return location + "/{2}/Views/{1}/{0}.cshtml";
+            }
+
+            var moduleVirtualPaths = enabledModules
+                .Select(fd => fd.Extension.VirtualPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var virtualPath in moduleVirtualPaths)
+            {
+                yield return virtualPath + "/Views/{0}.cshtml";
+            }
+
+            yield return "~/Views/{1}/{0}.cshtml";
+            yield return "~/Views/{0}.cshtml";
         }
 
         private IEnumerable<ExtensionDescriptor> GetBaseThemes(ExtensionDescriptor themeExtension)
@@ -177,11 +189,5 @@ namespace Orchard.Mvc.ViewEngines.ThemeAwareness
                 return list;
             }
         }
-
-        public void ReleaseView(ControllerContext controllerContext, IView view)
-        {
-            throw new NotImplementedException();
-        }
     }
-
 }

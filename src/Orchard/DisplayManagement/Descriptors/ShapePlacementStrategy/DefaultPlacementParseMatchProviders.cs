@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace Orchard.DisplayManagement.Descriptors.ShapePlacementStrategy
 {

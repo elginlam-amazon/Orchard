@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Security;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.ContentManagement;
 using Orchard.ImageEditor.Models;
 using Orchard.MediaLibrary;
@@ -34,7 +34,7 @@ namespace Orchard.ImageEditor.Controllers
 
             if (media == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var contentItem = Services.ContentManager.New("ImageEditor").As<ImageEditorPart>();
@@ -52,20 +52,20 @@ namespace Orchard.ImageEditor.Controllers
         public ActionResult Edit(string folderPath, string filename)
         {
             if (!_mediaLibraryService.CheckMediaFolderPermission(Permissions.EditMediaContent, folderPath))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             // Check permission.
             var rootMediaFolder = _mediaLibraryService.GetRootMediaFolder();
             if (!_mediaLibraryService.CanManageMediaFolder(folderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             var media = Services.ContentManager.Query<MediaPart, MediaPartRecord>().Where(x => x.FolderPath == folderPath && x.FileName == filename).Slice(0, 1).FirstOrDefault();
 
             if (media == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var contentItem = Services.ContentManager.New("ImageEditor").As<ImageEditorPart>();
@@ -83,27 +83,27 @@ namespace Orchard.ImageEditor.Controllers
         public ActionResult Upload(int id, string content, int width, int height)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageOwnMedia))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var media = Services.ContentManager.Get(id).As<MediaPart>();
 
             if (media == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             // Check permission.
             var rootMediaFolder = _mediaLibraryService.GetRootMediaFolder();
             if (!Services.Authorizer.Authorize(Permissions.ImportMediaContent) && !_mediaLibraryService.CanManageMediaFolder(media.FolderPath))
             {
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
             }
 
             const string signature = "data:image/jpeg;base64,";
 
             if (!content.StartsWith(signature, StringComparison.OrdinalIgnoreCase))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var settings = Services.WorkContext.CurrentSite.As<MediaLibrarySettingsPart>();
@@ -137,7 +137,7 @@ namespace Orchard.ImageEditor.Controllers
         public ActionResult Proxy(string url)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageOwnMedia))
-                return HttpNotFound();
+                return NotFound();
 
             var sslFailureCallback = new RemoteCertificateValidationCallback((o, cert, chain, errors) => true);
 
@@ -152,7 +152,7 @@ namespace Orchard.ImageEditor.Controllers
                 }
                 catch
                 {
-                    return HttpNotFound();
+                    return NotFound();
                 }
                 finally
                 {

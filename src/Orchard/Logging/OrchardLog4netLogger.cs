@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using System.Web;
 using log4net;
 using log4net.Core;
 using log4net.Util;
@@ -39,7 +38,7 @@ namespace Orchard.Logging
 
         private ShellSettings LoadSettings()
         {
-            var ctx = HttpContext.Current;
+            var ctx = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext;
             if (ctx == null)
                 return null;
 
@@ -47,7 +46,7 @@ namespace Orchard.Logging
             if (runningShellTable == null)
                 return null;
 
-            var shellSettings = runningShellTable.Match(new HttpContextWrapper(ctx));
+            var shellSettings = runningShellTable.Match(ctx);
             if (shellSettings == null)
                 return null;
 
@@ -77,21 +76,24 @@ namespace Orchard.Logging
 
             try
             {
-                var ctx = HttpContext.Current;
+                var ctx = new Microsoft.AspNetCore.Http.HttpContextAccessor().HttpContext;
                 if (ctx != null)
                 {
-                    ThreadContext.Properties["Url"] = ctx.Request.Url.ToString();
+                    ThreadContext.Properties["Url"] = ctx.Request.GetUri().ToString();
                 }
                 else
                 {
                     ThreadContext.Properties.Remove("Url");
                 }
             }
-            catch (HttpException)
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ObjectDisposedException || ex is UriFormatException)
             {
-                // can happen on cloud service for an unknown reason
+                // can happen when the request has completed
+                ThreadContext.Properties.Remove("Url");
             }
         }
+
+        public bool IsTraceEnabled => Logger.IsEnabledFor(Level.Trace);
 
         public bool IsDebugEnabled => Logger.IsEnabledFor(Level.Debug);
 
@@ -177,6 +179,69 @@ namespace Orchard.Logging
             {
                 AddExtendedThreadInfo();
                 Logger.Log(declaringType, Level.Debug, new SystemStringFormat(formatProvider, format, args), exception);
+            }
+        }
+
+        public void Trace(string message)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, message, null);
+            }
+        }
+
+        public void Trace(Func<string> messageFactory)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, messageFactory.Invoke(), null);
+            }
+        }
+
+        public void Trace(string message, Exception exception)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, message, exception);
+            }
+        }
+
+        public void TraceFormat(string format, params object[] args)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, new SystemStringFormat(CultureInfo.InvariantCulture, format, args), null);
+            }
+        }
+
+        public void TraceFormat(Exception exception, string format, params object[] args)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, new SystemStringFormat(CultureInfo.InvariantCulture, format, args), exception);
+            }
+        }
+
+        public void TraceFormat(IFormatProvider formatProvider, string format, params object[] args)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, new SystemStringFormat(formatProvider, format, args), null);
+            }
+        }
+
+        public void TraceFormat(Exception exception, IFormatProvider formatProvider, string format, params object[] args)
+        {
+            if (IsTraceEnabled)
+            {
+                AddExtendedThreadInfo();
+                Logger.Log(declaringType, Level.Trace, new SystemStringFormat(formatProvider, format, args), exception);
             }
         }
 

@@ -1,18 +1,18 @@
-using Owin;
+using Microsoft.AspNetCore.Builder;
 
 namespace Orchard.Owin
 {
     /// <summary>
-    /// The entry point for the Owin pipeline that doesn't really do anything on its own but is necessary for bootstrapping.
+    /// The entry point of the shell pipeline that doesn't really do anything on its own but is necessary for bootstrapping.
     /// </summary>
     /// <remarks>Also, startups are hip nowadays.</remarks>
     public class Startup
     {
-        public void Configuration(IAppBuilder app)
+        public void Configuration(IApplicationBuilder app)
         {
             app.Use((context, next) =>
             {
-                context.Response.Headers.Append("X-Generator", "Orchard");
+                context.Response.Headers["X-Generator"] = "Orchard";
                 return next();
             });
         }

@@ -1,10 +1,12 @@
 using System;
-using System.Web.Mvc;
 
 namespace Orchard.Mvc.AntiForgery
 {
+    /// <summary>
+    /// Enables or disables the anti-forgery token validation of an action (see <see cref="AntiForgeryAuthorizationFilter"/>).
+    /// </summary>
     [AttributeUsage(AttributeTargets.Method)]
-    public class ValidateAntiForgeryTokenOrchardAttribute : FilterAttribute
+    public class ValidateAntiForgeryTokenOrchardAttribute : Attribute
     {
         public ValidateAntiForgeryTokenOrchardAttribute() : this(true) { }
 

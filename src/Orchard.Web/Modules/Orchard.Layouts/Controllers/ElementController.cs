@@ -1,5 +1,7 @@
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Orchard.ContentManagement;
 using Orchard.Data;
 using Orchard.DisplayManagement;
@@ -49,7 +51,6 @@ namespace Orchard.Layouts.Controllers
         }
 
         [HttpPost]
-        [ValidateInput(false)]
         public RedirectToRouteResult Edit(string session, string typeName, string elementData, string elementEditorData, int? contentId = null, string contentType = null)
         {
             var state = new ElementSessionState
@@ -96,7 +97,6 @@ namespace Orchard.Layouts.Controllers
         }
 
         [HttpPost]
-        [ValidateInput(false)]
         public ViewResult Update(string session)
         {
             var sessionState = _objectStore.Get<ElementSessionState>(session);
@@ -156,7 +156,7 @@ namespace Orchard.Layouts.Controllers
                 Element = element,
                 Updater = updater,
                 ElementData = elementData ?? new ElementDataDictionary(),
-                ValueProvider = ValueProvider,
+                ValueProvider = this.GetValueProvider(),
                 ShapeFactory = _shapeFactory
             };
             return context;
@@ -182,7 +182,7 @@ namespace Orchard.Layouts.Controllers
 
         bool IUpdateModel.TryUpdateModel<TModel>(TModel model, string prefix, string[] includeProperties, string[] excludeProperties)
         {
-            return TryUpdateModel(model, prefix, includeProperties, excludeProperties);
+            return this.TryUpdateModel(model, prefix, includeProperties, excludeProperties);
         }
 
         void IUpdateModel.AddModelError(string key, LocalizedString errorMessage)

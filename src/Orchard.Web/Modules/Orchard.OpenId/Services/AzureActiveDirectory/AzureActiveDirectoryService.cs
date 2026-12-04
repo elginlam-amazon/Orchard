@@ -1,6 +1,5 @@
 using System;
 using System.Threading.Tasks;
-using System.Web.WebPages;
 using Microsoft.Azure.ActiveDirectory.GraphClient;
 using Orchard.Environment.Extensions;
 

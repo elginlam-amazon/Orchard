@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 
 namespace Orchard.Tags
@@ -12,7 +12,7 @@ namespace Orchard.Tags
             var routeDescriptor = new RouteDescriptor
             {
                 Priority = 5,
-                Route = new Route(
+                Route = new MvcRoute(
                         "Tags/{tagName}",
                         new RouteValueDictionary {
                             {"area", "Orchard.Tags"},
@@ -22,8 +22,7 @@ namespace Orchard.Tags
                         new RouteValueDictionary(),
                         new RouteValueDictionary {
                             {"area", "Orchard.Tags"}
-                        },
-                        new MvcRouteHandler())
+                        })
             };
 
             routes.Add(routeDescriptor);

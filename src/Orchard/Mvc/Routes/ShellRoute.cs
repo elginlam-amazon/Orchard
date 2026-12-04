@@ -1,27 +1,31 @@
-using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
-using System.Web.SessionState;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Environment;
 using Orchard.Environment.Configuration;
 using Orchard.Mvc.Extensions;
 
 namespace Orchard.Mvc.Routes
 {
-
-    public class ShellRoute : RouteBase, IRouteWithArea
+    /// <summary>
+    /// Wraps a route of a shell: the route only matches requests of the shell, honors the tenant URL prefix
+    /// and executes the matched handler within a work context scope of the shell.
+    /// </summary>
+    public class ShellRoute : IRouter, IRouteWithArea
     {
-        private readonly RouteBase _route;
+        /// <summary>
+        /// Request item holding the handler that the shell pipeline (<see cref="Orchard.Owin.OrchardMiddleware"/>) must execute.
+        /// </summary>
+        public const string HandlerKey = "orchard.Handler";
+
+        private readonly IRouter _route;
         private readonly ShellSettings _shellSettings;
         private readonly IWorkContextAccessor _workContextAccessor;
         private readonly IRunningShellTable _runningShellTable;
-        private readonly Func<IDictionary<string, object>, Task> _pipeline;
+        private readonly RequestDelegate _pipeline;
         private readonly UrlPrefix _urlPrefix;
 
-        public ShellRoute(RouteBase route, ShellSettings shellSettings, IWorkContextAccessor workContextAccessor, IRunningShellTable runningShellTable, Func<IDictionary<string, object>, Task> pipeline)
+        public ShellRoute(IRouter route, ShellSettings shellSettings, IWorkContextAccessor workContextAccessor, IRunningShellTable runningShellTable, RequestDelegate pipeline)
         {
             _route = route;
             _shellSettings = shellSettings;
@@ -40,47 +44,71 @@ namespace Orchard.Mvc.Routes
         public string Area { get; private set; }
         public bool IsHttpRoute { get; set; }
 
-        public override RouteData GetRouteData(HttpContextBase httpContext)
+        public async Task RouteAsync(RouteContext context)
         {
+            var httpContext = context.HttpContext;
+
             // locate appropriate shell settings for request
             var settings = _runningShellTable.Match(httpContext);
 
             // only proceed if there was a match, and it was for this client
             if (settings == null || settings.Name != _shellSettings.Name)
-                return null;
+                return;
 
-            var effectiveHttpContext = httpContext;
+            var request = httpContext.Request;
+            var originalPath = request.Path;
             if (_urlPrefix != null)
-                effectiveHttpContext = new UrlPrefixAdjustedHttpContext(httpContext, _urlPrefix);
-
-            var routeData = _route.GetRouteData(effectiveHttpContext);
-            if (routeData == null)
-                return null;
-
-            // if a StopRoutingHandler was registered, no need to do anything further
-            if (routeData.RouteHandler is StopRoutingHandler)
             {
-                return routeData;
+                var adjustedPath = _urlPrefix.RemoveLeadingSegments(originalPath.Value ?? "/");
+                if (!adjustedPath.StartsWith("/"))
+                    adjustedPath = "/" + adjustedPath;
+                request.Path = new PathString(adjustedPath);
             }
 
-            // otherwise wrap handler and return it
-            routeData.RouteHandler = new RouteHandler(_workContextAccessor, routeData.RouteHandler, SessionState, _pipeline);
-            routeData.DataTokens["IWorkContextAccessor"] = _workContextAccessor;
+            try
+            {
+                await _route.RouteAsync(context);
+            }
+            finally
+            {
+                request.Path = originalPath;
+            }
+
+            if (context.Handler == null)
+                return;
+
+            context.RouteData.DataTokens[WorkContextExtensions.WorkContextAccessorKey] = _workContextAccessor;
 
             if (IsHttpRoute)
             {
-                routeData.Values["IWorkContextAccessor"] = _workContextAccessor; // for WebApi
+                context.RouteData.Values[WorkContextExtensions.WorkContextAccessorKey] = _workContextAccessor;
             }
 
-            return routeData;
+            var handler = context.Handler;
+            context.Handler = async ctx =>
+            {
+                ctx.Items[WorkContextExtensions.WorkContextAccessorKey] = _workContextAccessor;
+
+                using (_workContextAccessor.CreateWorkContextScope(ctx))
+                {
+                    if (_pipeline == null)
+                    {
+                        await handler(ctx);
+                    }
+                    else
+                    {
+                        ctx.Items[HandlerKey] = handler;
+                        await _pipeline(ctx);
+                    }
+                }
+            };
         }
 
-
-        public override VirtualPathData GetVirtualPath(RequestContext requestContext, RouteValueDictionary values)
+        public VirtualPathData GetVirtualPath(VirtualPathContext context)
         {
             // only if MVC or WebApi match for this route
             object httpRouteValue;
-            if (values.TryGetValue("httproute", out httpRouteValue))
+            if (context.Values.TryGetValue("httproute", out httpRouteValue))
             {
                 if (httpRouteValue is bool && (bool)httpRouteValue != IsHttpRoute)
                 {
@@ -89,17 +117,13 @@ namespace Orchard.Mvc.Routes
             }
 
             // locate appropriate shell settings for request
-            var settings = _runningShellTable.Match(requestContext.HttpContext);
+            var settings = _runningShellTable.Match(context.HttpContext);
 
             // only proceed if there was a match, and it was for this client
             if (settings == null || settings.Name != _shellSettings.Name)
                 return null;
 
-            var effectiveRequestContext = requestContext;
-            if (_urlPrefix != null)
-                effectiveRequestContext = new RequestContext(new UrlPrefixAdjustedHttpContext(requestContext.HttpContext, _urlPrefix), requestContext.RouteData);
-
-            var virtualPath = _route.GetVirtualPath(effectiveRequestContext, values);
+            var virtualPath = _route.GetVirtualPath(context);
             if (virtualPath == null)
                 return null;
 
@@ -107,121 +131,6 @@ namespace Orchard.Mvc.Routes
                 virtualPath.VirtualPath = _urlPrefix.PrependLeadingSegments(virtualPath.VirtualPath);
 
             return virtualPath;
-        }
-
-        class RouteHandler : IRouteHandler
-        {
-            private readonly IWorkContextAccessor _workContextAccessor;
-            private readonly IRouteHandler _routeHandler;
-            private readonly SessionStateBehavior _sessionStateBehavior;
-            private readonly Func<IDictionary<string, object>, Task> _pipeline;
-
-            public RouteHandler(IWorkContextAccessor workContextAccessor, IRouteHandler routeHandler, SessionStateBehavior sessionStateBehavior, Func<IDictionary<string, object>, Task> pipeline)
-            {
-                _workContextAccessor = workContextAccessor;
-                _routeHandler = routeHandler;
-                _sessionStateBehavior = sessionStateBehavior;
-                _pipeline = pipeline;
-            }
-
-            public IHttpHandler GetHttpHandler(RequestContext requestContext)
-            {
-                var httpHandler = _routeHandler.GetHttpHandler(requestContext);
-
-                requestContext.HttpContext.SetSessionStateBehavior(_sessionStateBehavior);
-
-                if (httpHandler is IHttpAsyncHandler)
-                {
-                    return new HttpAsyncHandler(_workContextAccessor, httpHandler, _pipeline);
-                }
-
-                return new HttpHandler(_workContextAccessor, httpHandler);
-            }
-        }
-
-        class HttpHandler : IHttpHandler, IRequiresSessionState, IHasRequestContext
-        {
-            private readonly IWorkContextAccessor _workContextAccessor;
-            private readonly IHttpHandler _httpHandler;
-
-            public HttpHandler(IWorkContextAccessor workContextAccessor, IHttpHandler httpHandler)
-            {
-                _workContextAccessor = workContextAccessor;
-                _httpHandler = httpHandler;
-            }
-
-            public bool IsReusable => false;
-
-            public void ProcessRequest(HttpContext context)
-            {
-                using (_workContextAccessor.CreateWorkContextScope(new HttpContextWrapper(context)))
-                {
-                    _httpHandler.ProcessRequest(context);
-                }
-            }
-
-            public RequestContext RequestContext
-            {
-                get
-                {
-                    var mvcHandler = _httpHandler as MvcHandler;
-                    return mvcHandler == null ? null : mvcHandler.RequestContext;
-                }
-            }
-        }
-
-        class HttpAsyncHandler : HttpTaskAsyncHandler, IRequiresSessionState, IHasRequestContext
-        {
-            private readonly IWorkContextAccessor _workContextAccessor;
-            private readonly IHttpAsyncHandler _httpAsyncHandler;
-            private readonly Func<IDictionary<string, object>, Task> _pipeline;
-
-            public HttpAsyncHandler(IWorkContextAccessor workContextAccessor, IHttpHandler httpHandler, Func<IDictionary<string, object>, Task> env)
-            {
-                _workContextAccessor = workContextAccessor;
-                _httpAsyncHandler = httpHandler as IHttpAsyncHandler;
-                _pipeline = env;
-            }
-
-            public override void ProcessRequest(HttpContext context)
-            {
-                throw new NotImplementedException();
-            }
-
-            public override async Task ProcessRequestAsync(HttpContext context)
-            {
-                using (_workContextAccessor.CreateWorkContextScope(new HttpContextWrapper(context)))
-                {
-
-                    var environment = context.Items["owin.Environment"] as IDictionary<string, object>;
-
-                    if (environment == null)
-                    {
-                        // It seems Owin is disabled by the owin:AutomaticAppStartup=false appSettings configuration.
-                        environment = new Dictionary<string, object>();
-                    }
-
-                    environment["orchard.Handler"] = new Func<Task>(async () =>
-                    {
-                        await Task.Factory.FromAsync(
-                            _httpAsyncHandler.BeginProcessRequest,
-                            _httpAsyncHandler.EndProcessRequest,
-                            context,
-                            null);
-                    });
-
-                    await _pipeline.Invoke(environment);
-                }
-            }
-
-            public RequestContext RequestContext
-            {
-                get
-                {
-                    var mvcHandler = _httpAsyncHandler as MvcHandler;
-                    return mvcHandler == null ? null : mvcHandler.RequestContext;
-                }
-            }
         }
     }
 }

@@ -1,5 +1,5 @@
 using System.IO;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.FileSystems.WebSite;
 using Orchard.Localization;
 using Orchard.Mvc.Extensions;
@@ -26,8 +26,8 @@ namespace Orchard.DesignerTools.Controllers
 
         public ActionResult Create(string template, string alternate, string returnUrl)
         {
-            if (!Request.IsLocal && !Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not authorized to create templates")))
-                return new HttpUnauthorizedResult();
+            if (!Request.IsLocal() && !Services.Authorizer.Authorize(StandardPermissions.SiteOwner, T("Not authorized to create templates")))
+                return new ChallengeResult();
 
             alternate = alternate.Replace("__", "-").Replace("_", ".");
 

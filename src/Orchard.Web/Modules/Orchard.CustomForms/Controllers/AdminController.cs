@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.ContentManagement;
 using Orchard.Core.Common.Models;
 using Orchard.CustomForms.Models;
@@ -12,9 +12,9 @@ using Orchard.Mvc;
 using Orchard.Settings;
 using Orchard.UI.Navigation;
 
+using Microsoft.AspNetCore.Http;
 namespace Orchard.CustomForms.Controllers
 {
-    [ValidateInput(false)]
     public class AdminController : Controller
     {
         private readonly ISiteService _siteService;
@@ -38,7 +38,7 @@ namespace Orchard.CustomForms.Controllers
         public ActionResult Index(CustomFormIndexOptions options, PagerParameters pagerParameters)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageForms, T("Not authorized to list custom forms")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var pager = new Pager(_siteService.GetSiteSettings(), pagerParameters);
 
@@ -86,13 +86,13 @@ namespace Orchard.CustomForms.Controllers
 
         [HttpPost]
         [FormValueRequired("submit.BulkEdit")]
-        public ActionResult Index(FormCollection input)
+        public ActionResult Index(IFormCollection input)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageForms, T("Not authorized to manage customForm")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             var viewModel = new CustomFormIndexViewModel { CustomForms = new List<CustomFormEntry>(), Options = new CustomFormIndexOptions() };
-            UpdateModel(viewModel);
+            this.UpdateModel(viewModel);
 
             var checkedEntries = viewModel.CustomForms.Where(c => c.IsChecked);
             switch (viewModel.Options.BulkAction)
@@ -125,13 +125,13 @@ namespace Orchard.CustomForms.Controllers
         public ActionResult Item(int id, PagerParameters pagerParameters)
         {
             if (!Services.Authorizer.Authorize(Permissions.ManageForms, T("Not authorized to manage customForm")))
-                return new HttpUnauthorizedResult();
+                return new ChallengeResult();
 
             Pager pager = new Pager(_siteService.GetSiteSettings(), pagerParameters);
 
             var formPart = Services.ContentManager.Get(id, VersionOptions.Published).As<CustomFormPart>();
             if (formPart == null)
-                return HttpNotFound();
+                return NotFound();
 
             var submissions = Services.ContentManager
                     .Query<CommonPart, CommonPartRecord>()

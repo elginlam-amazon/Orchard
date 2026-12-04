@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Mvc.Routes;
 using Orchard.OpenId.Services;
 
@@ -24,7 +24,7 @@ namespace Orchard.Azure.Authentication
             var routeDescriptors = new[] {
                 new RouteDescriptor {
                     Priority = 11,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Users/Account/Challenge/{openIdProvider}",
                         new RouteValueDictionary {
                             {"area", "Orchard.OpenId"},
@@ -36,12 +36,11 @@ namespace Orchard.Azure.Authentication
                             {"area", "Orchard.OpenId"},
                             {"controller", "Account"},
                             {"action", "Challenge"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
                 new RouteDescriptor {
                     Priority = 10,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Users/Account/{action}",
                         new RouteValueDictionary {
                             {"area", "Orchard.OpenId"},
@@ -51,12 +50,11 @@ namespace Orchard.Azure.Authentication
                         new RouteValueDictionary {
                             {"area", "Orchard.OpenId"},
                             {"controller", "Account"}
-                        },
-                        new MvcRouteHandler())
+                        })
                 },
                 new RouteDescriptor {
                     Priority = 10,
-                    Route = new Route(
+                    Route = new MvcRoute(
                         "Authentication/Error/",
                         new RouteValueDictionary {
                             {"area", "Orchard.OpenId"},
@@ -68,8 +66,7 @@ namespace Orchard.Azure.Authentication
                             {"area", "Orchard.OpenId"},
                             {"controller", "Account"},
                             { "action", "Error" }
-                        },
-                        new MvcRouteHandler())
+                        })
                 }
             };
 

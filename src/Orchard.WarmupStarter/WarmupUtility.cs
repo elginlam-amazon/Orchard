@@ -1,54 +1,56 @@
 using System;
 using System.IO;
 using System.Text;
-using System.Web;
-using System.Web.Hosting;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 
 namespace Orchard.WarmupStarter
 {
     public static class WarmupUtility
     {
         public static readonly string WarmupFilesPath = "~/App_Data/Warmup/";
+
         /// <summary>
-        /// return true to put request on hold (until call to Signal()) - return false to allow pipeline to execute immediately
+        /// Serves the warmup copy of the requested url, if any. Returns true when the request has been served.
         /// </summary>
-        /// <param name="httpApplication"></param>
-        /// <returns></returns>
-        public static bool DoBeginRequest(HttpApplication httpApplication)
+        public static async Task<bool> TryServeWarmupCopy(HttpContext context, IWebHostEnvironment environment)
         {
             // use the url as it was requested by the client
             // the real url might be different if it has been translated (proxy, load balancing, ...)
-            var url = ToUrlString(httpApplication.Request);
-            var virtualFileCopy = WarmupUtility.EncodeUrl(url.Trim('/'));
-            var localCopy = Path.Combine(HostingEnvironment.MapPath(WarmupFilesPath), virtualFileCopy);
+            var url = ToUrlString(context.Request);
+            var virtualFileCopy = EncodeUrl(url.Trim('/'));
+            var localCopy = Path.Combine(environment.ContentRootPath, "App_Data", "Warmup", virtualFileCopy);
 
-            if (File.Exists(localCopy))
-            {
-                // result should not be cached, even on proxies
-                httpApplication.Response.Cache.SetExpires(DateTime.UtcNow.AddDays(-1));
-                httpApplication.Response.Cache.SetValidUntilExpires(false);
-                httpApplication.Response.Cache.SetRevalidation(HttpCacheRevalidation.AllCaches);
-                httpApplication.Response.Cache.SetCacheability(HttpCacheability.NoCache);
-                httpApplication.Response.Cache.SetNoStore();
+            if (!File.Exists(localCopy))
+                return false;
 
-                httpApplication.Response.WriteFile(localCopy);
-                httpApplication.Response.End();
-                return true;
-            }
+            // result should not be cached, even on proxies
+            var response = context.Response;
+            response.Headers["Expires"] = DateTime.UtcNow.AddDays(-1).ToString("R");
+            response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate, proxy-revalidate";
+            response.Headers["Pragma"] = "no-cache";
 
-            // there is no local copy and the file exists
-            // serve the static file
-            if (File.Exists(httpApplication.Request.PhysicalPath))
-            {
-                return true;
-            }
+            await response.SendFileAsync(localCopy);
+            return true;
+        }
 
-            return false;
+        /// <summary>
+        /// Returns true when the request targets an existing static file, which can be served during the warmup.
+        /// </summary>
+        public static bool IsStaticFile(HttpContext context, IWebHostEnvironment environment)
+        {
+            var path = context.Request.Path.Value;
+            if (string.IsNullOrEmpty(path) || path == "/")
+                return false;
+
+            var physicalPath = Path.GetFullPath(Path.Combine(environment.ContentRootPath, path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
+            return physicalPath.StartsWith(environment.ContentRootPath, StringComparison.OrdinalIgnoreCase) && File.Exists(physicalPath);
         }
 
         public static string ToUrlString(HttpRequest request)
         {
-            return string.Format("{0}://{1}{2}", request.Url.Scheme, request.Headers["Host"], request.RawUrl);
+            return string.Format("{0}://{1}{2}{3}{4}", request.Scheme, request.Host.Value, request.PathBase.Value, request.Path.Value, request.QueryString.Value);
         }
 
         public static string EncodeUrl(string url)

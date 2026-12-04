@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Orchard.Core.Feeds.Models;
 using Orchard.Logging;
 
@@ -27,7 +27,7 @@ namespace Orchard.Core.Feeds.Controllers
 
         public ActionResult Index(string format)
         {
-            var context = new FeedContext(ValueProvider, format);
+            var context = new FeedContext(this.GetValueProvider(), format);
 
             var bestFormatterMatch = _feedFormatProviders
                 .Select(provider => provider.Match(context))
@@ -36,7 +36,7 @@ namespace Orchard.Core.Feeds.Controllers
                 .FirstOrDefault();
 
             if (bestFormatterMatch == null || bestFormatterMatch.FeedBuilder == null)
-                return HttpNotFound();
+                return NotFound();
 
             context.Builder = bestFormatterMatch.FeedBuilder;
 
@@ -47,7 +47,7 @@ namespace Orchard.Core.Feeds.Controllers
                 .FirstOrDefault();
 
             if (bestQueryMatch == null || bestQueryMatch.FeedQuery == null)
-                return HttpNotFound();
+                return NotFound();
 
             return context.Builder.Process(context, () =>
             {
@@ -56,9 +56,9 @@ namespace Orchard.Core.Feeds.Controllers
                 foreach (var contextualizer in context.Response.Contextualizers)
                 {
                     if (ControllerContext != null &&
-                        ControllerContext.RequestContext != null)
+                        ControllerContext != null)
                     {
-                        contextualizer(ControllerContext.RequestContext);
+                        contextualizer(ControllerContext);
                     }
                 }
             });

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using Orchard.Localization;
 
 namespace Orchard.Utility.Extensions
@@ -438,6 +439,40 @@ namespace Orchard.Utility.Extensions
             if (!separators.Any()) separators = new char[] { ',' };
 
             return text.Split(separators, StringSplitOptions.RemoveEmptyEntries).Select(value => value.Trim()).ToArray();
+        }
+
+        /// <summary>
+        /// Returns a hash code that is the same in every process, unlike <see cref="string.GetHashCode()"/> which is
+        /// randomized on .NET (Core). The algorithm is the one of the 64-bit .NET Framework <c>String.GetHashCode()</c>,
+        /// so the names generated with it (e.g. the media profile folders) stay the same as before the migration.
+        /// </summary>
+        public static int GetStableHashCode(this string text)
+        {
+            if (text == null)
+                throw new ArgumentNullException(nameof(text));
+
+            unchecked
+            {
+                var hash1 = 5381;
+                var hash2 = hash1;
+
+                for (var i = 0; i < text.Length; i += 2)
+                {
+                    int c = text[i];
+                    if (c == 0)
+                        break;
+                    hash1 = ((hash1 << 5) + hash1) ^ c;
+
+                    if (i + 1 >= text.Length)
+                        break;
+                    c = text[i + 1];
+                    if (c == 0)
+                        break;
+                    hash2 = ((hash2 << 5) + hash2) ^ c;
+                }
+
+                return hash1 + (hash2 * 1566083941);
+            }
         }
     }
 }

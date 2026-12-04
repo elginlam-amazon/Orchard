@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Caching;
-using System.Web.Hosting;
+using Microsoft.Extensions.Primitives;
+using Orchard.Environment;
 using Orchard.Caching;
 using Orchard.Logging;
 using Orchard.Services;
@@ -15,6 +14,7 @@ namespace Orchard.FileSystems.VirtualPath
         private readonly Thunk _thunk;
         private readonly string _prefix = Guid.NewGuid().ToString("n");
         private readonly IDictionary<string, Weak<Token>> _tokens = new Dictionary<string, Weak<Token>>();
+        private readonly IDictionary<string, IDisposable> _watchers = new Dictionary<string, IDisposable>();
         private readonly IClock _clock;
 
         public DefaultVirtualPathMonitor(IClock clock)
@@ -33,7 +33,7 @@ namespace Orchard.FileSystems.VirtualPath
             {
                 BindSignal(virtualPath);
             }
-            catch (HttpException e)
+            catch (Exception e) when (e is ArgumentException || e is System.IO.IOException || e is InvalidOperationException)
             {
                 // This exception happens if trying to monitor a directory or file
                 // inside a directory which doesn't exist
@@ -87,36 +87,47 @@ namespace Orchard.FileSystems.VirtualPath
 
         }
 
-        private void BindSignal(string virtualPath, CacheItemRemovedCallback callback)
+        private void BindSignal(string virtualPath, Action<string, object, string> callback)
         {
             string key = _prefix + virtualPath;
 
-            //PERF: Don't add in the cache if already present. Creating a "CacheDependency"
-            //      object (below) is actually quite expensive.
-            if (HostingEnvironment.Cache.Get(key) != null)
+            var fileProvider = OrchardHostingEnvironment.FileProvider;
+            if (fileProvider == null)
                 return;
 
-            var cacheDependency = HostingEnvironment.VirtualPathProvider.GetCacheDependency(
-                virtualPath,
-                new[] { virtualPath },
-                _clock.UtcNow);
+            lock (_watchers)
+            {
+                //PERF: Don't watch again if already watched.
+                if (_watchers.ContainsKey(key))
+                    return;
 
-            Logger.Debug("Monitoring virtual path \"{0}\"", virtualPath);
+                var relativePath = OrchardHostingEnvironment.ToRelativePath(virtualPath).TrimEnd('/');
+                var physicalPath = OrchardHostingEnvironment.MapPath(virtualPath);
+                // Directories are monitored with their content (like ASP.NET cache dependencies did).
+                var filter = physicalPath != null && System.IO.Directory.Exists(physicalPath) ? relativePath + "/**/*" : relativePath;
+                var changeToken = fileProvider.Watch(filter);
 
-            HostingEnvironment.Cache.Add(
-                key,
-                virtualPath,
-                cacheDependency,
-                Cache.NoAbsoluteExpiration,
-                Cache.NoSlidingExpiration,
-                CacheItemPriority.NotRemovable,
-                callback);
+                Logger.Debug("Monitoring virtual path \"{0}\"", virtualPath);
+
+                _watchers[key] = changeToken.RegisterChangeCallback(state =>
+                {
+                    lock (_watchers)
+                    {
+                        if (_watchers.TryGetValue(key, out var registration))
+                        {
+                            _watchers.Remove(key);
+                            registration.Dispose();
+                        }
+                    }
+                    callback(key, state, "DependencyChanged");
+                }, virtualPath);
+            }
         }
 
-        public void Signal(string key, object value, CacheItemRemovedReason reason)
+        public void Signal(string key, object value, string reason)
         {
             var virtualPath = Convert.ToString(value);
-            Logger.Debug("Virtual path changed ({1}) '{0}'", virtualPath, reason.ToString());
+            Logger.Debug("Virtual path changed ({1}) '{0}'", virtualPath, reason);
 
             var token = DetachToken(virtualPath);
             if (token != null)
@@ -148,7 +159,7 @@ namespace Orchard.FileSystems.VirtualPath
                 _weak = new Weak<DefaultVirtualPathMonitor>(provider);
             }
 
-            public void Signal(string key, object value, CacheItemRemovedReason reason)
+            public void Signal(string key, object value, string reason)
             {
                 var provider = _weak.Target;
                 if (provider != null)

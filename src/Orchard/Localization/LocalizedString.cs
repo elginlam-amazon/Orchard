@@ -1,5 +1,5 @@
 using System;
-using System.Web;
+using Microsoft.AspNetCore.Html;
 
 namespace Orchard.Localization
 {
@@ -7,7 +7,7 @@ namespace Orchard.Localization
     /// <summary>
     /// An HTML-encoded localized string
     /// </summary>
-    public class LocalizedString : MarshalByRefObject, IHtmlString
+    public class LocalizedString : MarshalByRefObject, IHtmlContent
     {
         public LocalizedString(string languageNeutral)
         {
@@ -52,9 +52,12 @@ namespace Orchard.Localization
             return Text;
         }
 
-        string IHtmlString.ToHtmlString()
+        /// <summary>
+        /// Localized strings are written as HTML (they are not encoded), like they were with IHtmlContent.
+        /// </summary>
+        public void WriteTo(System.IO.TextWriter writer, System.Text.Encodings.Web.HtmlEncoder encoder)
         {
-            return Text;
+            writer.Write(Text);
         }
 
         public override int GetHashCode()

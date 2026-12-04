@@ -90,7 +90,7 @@ namespace Orchard.Layouts.Framework.Drivers
                 var value = context.ValueProvider.GetValue(context.Prefix + name);
                 if (value != null)
                 {
-                    context.Element.Data[name] = value.AttemptedValue;
+                    context.Element.Data[name] = value.AttemptedValue();
                 }
                 else if (formElementShape.Metadata.Type == "Checkbox")
                 {

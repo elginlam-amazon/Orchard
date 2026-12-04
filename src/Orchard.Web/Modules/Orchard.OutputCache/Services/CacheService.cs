@@ -2,8 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Web;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Orchard.Caching;
 using Orchard.Data;
 using Orchard.OutputCache.Models;
@@ -69,7 +69,7 @@ namespace Orchard.OutputCache.Services
             workContext.HttpContext.Cache.Remove(cacheKey);
         }
 
-        public string GetRouteDescriptorKey(HttpContextBase httpContext, RouteBase routeBase)
+        public string GetRouteDescriptorKey(HttpContext httpContext, RouteBase routeBase)
         {
             var route = routeBase as Route;
             var dataTokens = new RouteValueDictionary();

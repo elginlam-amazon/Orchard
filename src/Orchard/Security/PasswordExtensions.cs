@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web.Helpers;
 
 namespace Orchard.Security
 {
@@ -19,11 +18,11 @@ namespace Orchard.Security
             if (hashAlgorithmName == PBKDF2)
             {
                 // HashPassword() already returns a base64 string.
-                return Crypto.HashPassword(Encoding.Unicode.GetString(combinedBytes));
+                return PasswordCrypto.HashPassword(Encoding.Unicode.GetString(combinedBytes));
             }
             else
             {
-                using (var hashAlgorithm = HashAlgorithm.Create(hashAlgorithmName))
+                using (var hashAlgorithm = (HashAlgorithm)CryptoConfig.CreateFromName(hashAlgorithmName))
                 {
                     return Convert.ToBase64String(hashAlgorithm.ComputeHash(combinedBytes));
                 }
